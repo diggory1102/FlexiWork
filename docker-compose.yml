@@ -2,7 +2,7 @@
 # FlexiWork — môi trường chạy cục bộ đầy đủ: MySQL, Redis, Backend API (nhận diện khuôn mặt chạy trong Backend)
 #   1. cp .env.example .env   (rồi chỉnh giá trị)
 #   2. docker compose up -d --build
-#   Swagger: http://localhost:5010/swagger
+#   Swagger: http://localhost:5010
 # Chỉ cần hạ tầng (chạy API bằng Visual Studio / dotnet run):
 #   docker compose up -d mysql redis
 # =============================================================================

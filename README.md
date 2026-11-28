@@ -10,16 +10,17 @@ FlexiWork/
 ├── FW.Backend/                 # ASP.NET Core 8 Web API — Clean Architecture
 │   ├── FW.Domain/              #   Entities, Enums, interface repository (không phụ thuộc tầng nào)
 │   ├── FW.Application/         #   Nghiệp vụ: Features/<Module>, Common (Models, Exceptions, Interfaces, Settings)
-│   ├── FW.Infrastructure/      #   Dapper + MySQL, Repositories, Redis, MailKit, Cloudinary, client AI Service
-│   │   └── Database/           #     flexiwork_schema.sql, flexiwork_seed.sql
+│   ├── FW.Infrastructure/      #   Dapper + MySQL, Repositories, Redis, email, Cloudinary, nhận diện khuôn mặt (ONNX), client Ollama
+│   │   └── Database/           #     flexiwork_schema.sql, flexiwork_seed.sql, migrations/, check_migrations.sql
 │   ├── FW.API/                 #   Controllers, Hubs (SignalR), Middlewares, Extensions
 │   ├── FW.UnitTests/           #   xUnit — kiểm thử logic tính công, đối soát ca
+│   ├── FW.IntegrationTests/    #   xUnit — kiểm thử với MySQL thật
 │   └── Dockerfile
 ├── FW.Frontend/
 │   ├── web/                    # Web Admin: React 19 + TypeScript + Vite + Astryx (Meta) + Tailwind 4 + Zustand + Axios + SignalR
 │   └── mobile/                 # Mobile App: Expo (React Native) + TypeScript + Expo Router
-├── docs/                       # PROGRESS.md (tiến độ, phân quyền), UML.md (use case)
-└── docker-compose.yml          # MySQL + Redis + AI Service + API cho môi trường cục bộ
+├── docs/                       # PROGRESS.md (tiến độ, phân quyền), UML.md (use case), DEPLOY.md (triển khai)
+└── docker-compose.yml          # MySQL + Redis + API cho môi trường cục bộ
 ```
 
 ## Công nghệ
@@ -27,14 +28,15 @@ FlexiWork/
 | Thành phần | Công nghệ |
 |---|---|
 | Backend | .NET 8, ASP.NET Core Web API, Dapper, MySQL 8, JWT Bearer, SignalR, Redis, MailKit (SMTP), Cloudinary, Swagger |
-| AI Service | Python 3.10, FastAPI, InsightFace (ArcFace 512D), OpenCV |
+| Nhận diện khuôn mặt | Chạy trong backend: ONNX Runtime + mô hình InsightFace buffalo_sc (ArcFace 512D), SkiaSharp |
+| Trợ lý AI | Ollama + Qwen2.5 7B chạy trên máy cá nhân, backend gọi qua HTTP, trả lời theo luồng (SSE) |
 | Web Admin | React 19, TypeScript, Vite, **Astryx** design system (Meta, theme FlexiWork kế thừa neutral, tiếng Việt, sáng/tối), Tailwind CSS v4, Zustand, Axios, React Router, @microsoft/signalr |
 | Mobile | Expo SDK 58, React Native, Expo Router, expo-camera, expo-location, NetInfo (BSSID), expo-secure-store |
-| Triển khai | Docker, Vercel (web), Render (backend), TiDB Cloud (CSDL tương thích MySQL); nhận diện khuôn mặt chạy trong backend (ONNX Runtime) |
+| Triển khai | Docker, Vercel (web), Render (backend), TiDB Cloud (CSDL tương thích MySQL) |
 
 ## Chạy dự án cục bộ
 
-### 1. Hạ tầng (MySQL, Redis, AI Service) bằng Docker
+### 1. Hạ tầng (MySQL, Redis) bằng Docker
 
 ```bash
 cp .env.example .env            # chỉnh MYSQL_ROOT_PASSWORD, JWT_SECRET
@@ -51,7 +53,10 @@ cp appsettings.Development.example.json appsettings.Development.json   # điền
 dotnet run --launch-profile http
 ```
 
-Swagger: http://localhost:5010 — kiểm tra nhanh: `GET /api/healthcheck`.
+Swagger: http://localhost:5010 — kiểm tra nhanh: `GET /api/healthcheck` (kèm CSDL và bộ nhớ đệm: `/api/healthcheck/ready`).
+
+- **Face ID:** tải mô hình một lần (file `.onnx` không lưu trong repo): `powershell -ExecutionPolicy Bypass -File FW.Backend\scripts\download-face-models.ps1`.
+- **Trợ lý AI:** cài [Ollama](https://ollama.com) rồi `ollama pull qwen2.5:7b`; không chạy Ollama thì chỉ riêng trợ lý báo không khả dụng.
 
 **Tài khoản mẫu** (từ `flexiwork_seed.sql`, mật khẩu chung `Admin@123`):
 

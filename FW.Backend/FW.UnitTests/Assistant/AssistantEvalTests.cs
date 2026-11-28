@@ -361,7 +361,6 @@ internal static class EvalCases
         Add(Gt, "Hôm qua em đi muộn, giải trình giúp em", All(NoDraft(), AsksBack(), NoFalseDraftClaim()));
 
         // ---- Nhiều lượt: câu xin đơn đến SAU các câu hỏi khác trong cùng hội thoại (mô hình nhỏ dễ "bắt chước" câu trả lời chữ trước đó)
-        const string Nhieu = "Nhiều lượt";
         var leaveTomorrow = All(UsesTool("draft_leave_request"), Unsent(), Draft("19/11, 1 ngày", d => d.Submission.StartDate == D(11, 19) && d.Submission.DurationDays == 1m));
         AddAfter(new[] { "Em còn mấy ngày phép?" }, "Cho em xin nghỉ ngày mai vì có việc gia đình", leaveTomorrow);
         AddAfter(new[] { "Hôm nay em làm ca nào?" }, "Cho em xin nghỉ ngày mai vì có việc gia đình", leaveTomorrow);

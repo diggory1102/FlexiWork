@@ -2,7 +2,7 @@
 # Render Blueprint — triển khai Backend FlexiWork (hướng dẫn: docs/DEPLOY.md)
 # Render Dashboard → New → Blueprint → chọn repo này. Các biến "sync: false" là bí mật:
 # Render sẽ hỏi giá trị khi tạo Blueprint (KHÔNG ghi bí mật vào file này — repo công khai).
-# AI Service (InsightFace) sẽ bổ sung ở Task 2.4 sau khi kiểm tra RAM gói miễn phí.
+# Nhận diện khuôn mặt chạy trong chính API (ONNX Runtime); trợ lý AI dùng Ollama trên máy cá nhân (docs/DEPLOY.md, Bước 7, 8).
 # =============================================================================
 services:
   - type: web

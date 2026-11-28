@@ -220,6 +220,16 @@ cd FW.Backend\FW.Infrastructure\Database\migrations
 & $mysql --host=<HOST> --port=4000 --user=<USERNAME> -p --ssl-mode=REQUIRED --default-character-set=utf8mb4 -e "source 004_face_profiles_model_buffalo_sc.sql;"   # thay bằng tên file cần chạy
 ```
 
+**Kiểm tra CSDL đã đủ migration chưa** — script `check_migrations.sql` **chỉ đọc** (không tạo, sửa hay xóa gì), đã thử trên MySQL 8 và TiDB 8.5:
+
+```powershell
+$mysql = "C:\Program Files\MySQL\MySQL Server 8.0\bin\mysql.exe"
+cd FW.Backend\FW.Infrastructure\Database
+& $mysql --host=<HOST> --port=4000 --user=<USERNAME> -p --ssl-mode=REQUIRED --default-character-set=utf8mb4 --table -e "source check_migrations.sql;"
+```
+
+Bảng đầu: mỗi migration một dòng. `OK` là đủ; `THIEU` thì cột `muc_thieu` nêu bảng / cột / chỉ mục / khóa ngoại còn thiếu → chạy file migration tương ứng rồi kiểm tra lại. Bảng sau kiểm tra dữ liệu mặc định; riêng `overtime_multiplier` ghi `KHONG CO` vẫn ổn (ứng dụng dùng hệ số 1,5). Thêm migration mới thì bổ sung đối tượng của nó vào danh sách trong script.
+
 | File | Nội dung | TiDB |
 |---|---|---|
 | `001_users_password_changed_at.sql` | Cột `users.password_changed_at` — đổi mật khẩu thì đăng xuất các thiết bị khác | ✅ |

@@ -311,7 +311,7 @@ public class TimesheetService : ITimesheetService
         var shifts = (await _shifts.GetByIdsAsync(schedules.Select(s => s.ShiftId).Distinct().ToList(), includeDeleted: true, cancellationToken))
             .ToDictionary(s => s.Id);
         var logs = (await _logs.GetByScheduleIdsAsync(schedules.Select(s => s.Id).ToList(), cancellationToken))
-            .GroupBy(l => l.ScheduleId).ToDictionary(g => g.Key, g => g.OrderBy(l => l.Id).Last());
+            .Where(l => l.ScheduleId.HasValue).GroupBy(l => l.ScheduleId!.Value).ToDictionary(g => g.Key, g => g.OrderBy(l => l.Id).Last());
         var exempted = (await _requests.GetApprovedExplanationLogIdsAsync(logs.Values.Select(l => l.Id).ToList(), cancellationToken)).ToHashSet();
         var leaves = (await _requests.GetApprovedLeavesAsync(userIds, from, to, cancellationToken)).ToLookup(l => l.UserId);
         var overtime = (await _requests.GetApprovedOvertimeAsync(from, to, userIds, cancellationToken)).ToLookup(o => o.UserId);

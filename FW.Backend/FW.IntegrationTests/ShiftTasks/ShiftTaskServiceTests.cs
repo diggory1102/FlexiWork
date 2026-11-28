@@ -306,7 +306,7 @@ public class ShiftTaskServiceTests
 
         // Vào ca rồi thì nhận đúng việc đó, không bị giao trùng
         await CheckInAsync(s, schedules[waiting.Id], waiting);
-        Assert.Equal(1, Assert.Single(await As(s, waiting).GetMyTasksAsync(null)).Tasks.Count);
+        Assert.Single(Assert.Single(await As(s, waiting).GetMyTasksAsync(null)).Tasks);
     }
 
     [SkippableFact]

@@ -282,7 +282,7 @@ public class ReportServiceTests
         Assert.Equal(2, report.Employees.TotalCount);
         Assert.Equal((2, 100.0m), (report.Employees.Items[0].Summary.ViolatingShifts, report.Employees.Items[0].Summary.ViolationRate));
         Assert.Single((await hr.GetReportAsync(new ViolationReportFilter { FromDate = filter.FromDate, ToDate = filter.ToDate, Search = v2.EmployeeCode })).Employees.Items);
-        Assert.Equal(1, (await hr.GetReportAsync(new ViolationReportFilter { FromDate = filter.FromDate, ToDate = filter.ToDate, PageSize = 1 })).Employees.Items.Count);
+        Assert.Single((await hr.GetReportAsync(new ViolationReportFilter { FromDate = filter.FromDate, ToDate = filter.ToDate, PageSize = 1 })).Employees.Items);
 
         // Chi tiết từng lượt của một nhân viên: mới nhất trước
         var detail = await hr.GetEmployeeAsync(v1.Id, new EmployeeViolationFilter { FromDate = filter.FromDate, ToDate = filter.ToDate });
