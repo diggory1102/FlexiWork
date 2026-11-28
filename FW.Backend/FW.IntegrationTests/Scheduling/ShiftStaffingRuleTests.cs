@@ -47,11 +47,12 @@ public class ShiftStaffingRuleTests
     private static readonly TestUser Hr = new(4, null, RoleNames.Hr);
 
     private static ShiftStaffingService Staffing(DbSession s, ICurrentUserService user) =>
-        new(new ShiftStaffingRuleRepository(s), new ShiftRepository(s), new BranchRepository(s), user, new DateTimeProvider());
+        new(new ShiftStaffingRuleRepository(s), new ShiftPositionRequirementRepository(s), new PositionRepository(s), new ShiftRepository(s),
+            new BranchRepository(s), user, new DateTimeProvider());
 
     private static ScheduleService Schedules(DbSession s, ICurrentUserService user) => new(
         new ScheduleRepository(s), new ShiftRepository(s), new ShiftStaffingRuleRepository(s), new BranchRepository(s), new UserRepository(s),
-        new LeaveRequestRepository(s), new RecordingNotifier(), s, user, new DateTimeProvider());
+        new LeaveRequestRepository(s), new UserSecondaryPositionRepository(s), new RecordingNotifier(), s, user, new DateTimeProvider());
 
     private static DateOnly Day(int offset) => DateOnly.FromDateTime(DateTime.Today).AddDays(offset);
 

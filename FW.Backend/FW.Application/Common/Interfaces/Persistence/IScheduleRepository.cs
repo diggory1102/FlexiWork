@@ -32,6 +32,14 @@ public class ScheduleDetail
     public TimeSpan EndTime { get; set; }
     public bool IsCrossDay { get; set; }
     public int BranchId { get; set; }
+
+    /// <summary>Vị trí ghi trên ca; null = theo chức vụ chính.</summary>
+    public int? AssignedPositionId { get; set; }
+
+    /// <summary>Vị trí hiệu lực (vị trí ghi trên ca, không có thì chức vụ chính) và tên của nó.</summary>
+    public int? PositionId { get; set; }
+
+    public string? PositionTitle { get; set; }
     public DateTime WorkDate { get; set; }
     public string Status { get; set; } = string.Empty;
     public bool IsPublished { get; set; }
@@ -85,7 +93,12 @@ public interface IScheduleRepository : IGenericRepository<Schedule, long>
     Task<int> MarkOnLeaveAsync(int userId, DateTime fromDate, DateTime toDate, CancellationToken cancellationToken = default);
 
     /// <summary>Chuyển ca sang người khác (đổi ca) — chỉ khi ca vẫn thuộc <paramref name="fromUserId"/> và chưa chấm công.</summary>
-    Task<bool> TryReassignAsync(long scheduleId, int fromUserId, int toUserId, CancellationToken cancellationToken = default);
+    /// <param name="positionId">Vị trí ghi trên ca sau khi đổi (null = theo chức vụ chính của người nhận).</param>
+    Task<bool> TryReassignAsync(long scheduleId, int fromUserId, int toUserId, int? positionId, CancellationToken cancellationToken = default);
+
+    /// <summary>Đổi vị trí của một ca chưa chấm công.</summary>
+    /// <returns>false nếu ca không còn ở trạng thái chưa chấm công.</returns>
+    Task<bool> TrySetPositionAsync(long scheduleId, int? positionId, CancellationToken cancellationToken = default);
 
     /// <summary>Ca đã công bố, chưa hủy của các nhân viên trong khoảng ngày — dữ liệu nguồn của bảng công tháng.</summary>
     Task<IReadOnlyList<Schedule>> GetPublishedAsync(DateTime fromDate, DateTime toDate, IReadOnlyCollection<int> userIds,

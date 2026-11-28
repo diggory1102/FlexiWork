@@ -29,6 +29,9 @@ public interface IScheduleService
     /// <returns>Số lịch nháp đã xóa.</returns>
     Task<int> DeleteDraftsAsync(ScheduleRangeRequest request, CancellationToken cancellationToken = default);
 
+    /// <summary>Đổi vị trí đứng của một ca chưa chấm công và chưa kết thúc.</summary>
+    Task SetPositionAsync(long id, SchedulePositionRequest request, CancellationToken cancellationToken = default);
+
     /// <summary>Lịch nháp: xóa hẳn (trả true). Lịch đã công bố, chưa tới giờ: chuyển sang "đã hủy" (trả false).</summary>
     Task<bool> RemoveAsync(long id, CancellationToken cancellationToken = default);
 }
@@ -40,6 +43,7 @@ public interface IScheduleService
 /// - Lịch mới là bản nháp: nhân viên chưa thấy, chưa chấm công được; công bố để chốt.
 /// - Chặn trùng ca và chồng giờ (kể cả ca đêm hôm trước kéo sang sáng hôm sau) — xem <see cref="SchedulePlanner"/>.
 /// - Không xếp ca vào ngày nhân viên nghỉ theo đơn đã duyệt (Task 4.2).
+/// - Vị trí trên ca (không bắt buộc): chỉ nhận chức vụ chính hoặc chức vụ kiêm nhiệm của người làm ca.
 /// - Định biên: ca có số người tối đa (<see cref="Shift.MaxStaff"/>, hoặc ngoại lệ theo ngày / thứ của chi nhánh — <see cref="ShiftStaffing"/>) thì mỗi chi nhánh chỉ xếp tới mức đó cho mỗi ngày. Việc đếm và ghi nằm trong
 ///   một transaction có khóa dòng của ca (<see cref="IShiftRepository.LockAsync"/>) để hai người xếp cùng lúc không vượt định biên.
 /// </summary>
@@ -57,6 +61,7 @@ public class ScheduleService : IScheduleService
     private readonly IBranchRepository _branches;
     private readonly IUserRepository _users;
     private readonly ILeaveRequestRepository _leaveRequests;
+    private readonly IUserSecondaryPositionRepository _secondaryPositions;
     private readonly INotifier _notifier;
     private readonly IUnitOfWork _unitOfWork;
     private readonly ICurrentUserService _currentUser;
@@ -69,6 +74,7 @@ public class ScheduleService : IScheduleService
         IBranchRepository branches,
         IUserRepository users,
         ILeaveRequestRepository leaveRequests,
+        IUserSecondaryPositionRepository secondaryPositions,
         INotifier notifier,
         IUnitOfWork unitOfWork,
         ICurrentUserService currentUser,
@@ -80,6 +86,7 @@ public class ScheduleService : IScheduleService
         _branches = branches;
         _users = users;
         _leaveRequests = leaveRequests;
+        _secondaryPositions = secondaryPositions;
         _notifier = notifier;
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
@@ -139,9 +146,10 @@ public class ScheduleService : IScheduleService
         var items = new List<PlannedShift>();
         foreach (var item in request.Items)
         {
-            var problem = context.Validate(item.UserId, item.ShiftId, item.WorkDate, _clock.Today);
+            var problem = context.Validate(item.UserId, item.ShiftId, item.WorkDate, _clock.Today)
+                          ?? context.ValidatePosition(item.UserId, item.PositionId, item.WorkDate);
             if (problem != null) errors.Add(problem);
-            else items.Add(new PlannedShift(item.UserId, context.Shifts[item.ShiftId], ToDateTime(item.WorkDate)));
+            else items.Add(new PlannedShift(item.UserId, context.Shifts[item.ShiftId], ToDateTime(item.WorkDate), item.PositionId));
         }
         if (errors.Count > 0)
         {
@@ -195,7 +203,12 @@ public class ScheduleService : IScheduleService
             var targetDate = DateOnly.FromDateTime(s.WorkDate).AddDays(offset);
             var problem = context.Validate(s.UserId, s.ShiftId, targetDate, _clock.Today);
             if (problem != null) skipped.Add(problem);
-            else items.Add(new PlannedShift(s.UserId, context.Shifts[s.ShiftId], ToDateTime(targetDate)));
+            else
+            {
+                // Người không còn đứng được vị trí cũ (đã bỏ kiêm nhiệm) thì vẫn sao chép ca, theo chức vụ chính
+                var position = context.IsQualified(s.UserId, s.AssignedPositionId) ? s.AssignedPositionId : null;
+                items.Add(new PlannedShift(s.UserId, context.Shifts[s.ShiftId], ToDateTime(targetDate), position));
+            }
         }
 
         var plan = SchedulePlanner.Plan(items, await LoadExistingAsync(items, cancellationToken));
@@ -239,6 +252,35 @@ public class ScheduleService : IScheduleService
         var branchId = ResolveBranchId(request.BranchId);
         EnsureRange(request.FromDate, request.ToDate);
         return await _schedules.DeleteDraftsAsync(branchId, ToDateTime(request.FromDate), ToDateTime(request.ToDate), cancellationToken);
+    }
+
+    public async Task SetPositionAsync(long id, SchedulePositionRequest request, CancellationToken cancellationToken = default)
+    {
+        var schedule = await _schedules.GetByIdAsync(id, cancellationToken) ?? throw new NotFoundException("Lịch làm việc", id);
+        _currentUser.EnsureCanAccessBranch(schedule.BranchId);
+
+        var shift = (await _shifts.GetByIdsAsync(new[] { schedule.ShiftId }, includeDeleted: true, cancellationToken)).Single();
+        if (schedule.Status != ScheduleStatus.Scheduled || shift.EndAt(schedule.WorkDate) <= _clock.Now)
+        {
+            throw new BadRequestException("Chỉ đổi được vị trí của ca chưa chấm công và chưa kết thúc.");
+        }
+
+        var day = DateOnly.FromDateTime(schedule.WorkDate);
+        var context = await LoadContextAsync(schedule.BranchId, new[] { schedule.UserId }, day, day, cancellationToken);
+        var problem = context.ValidatePosition(schedule.UserId, request.PositionId, day);
+        if (problem != null) throw new BadRequestException(problem);
+        if (schedule.PositionId == request.PositionId) return;
+
+        if (!await _schedules.TrySetPositionAsync(id, request.PositionId, cancellationToken))
+        {
+            throw new BadRequestException("Ca vừa được chấm công hoặc thay đổi — tải lại rồi thử lại.");
+        }
+        if (schedule.IsPublished)
+        {
+            await _notifier.NotifyAsync(new[] { schedule.UserId }, NotificationType.ScheduleNew, "Vị trí trong ca thay đổi",
+                $"{shift.Name} ngày {schedule.WorkDate:dd/MM}: Quản lý đã đổi vị trí của bạn. Mở mục Lịch ca để xem.",
+                schedule.WorkDate.ToString("yyyy-MM-dd"), cancellationToken);
+        }
     }
 
     public async Task<bool> RemoveAsync(long id, CancellationToken cancellationToken = default)
@@ -307,7 +349,8 @@ public class ScheduleService : IScheduleService
         var users = await _users.GetByIdsAsync(ids, cancellationToken);
         var shifts = await _shifts.GetAvailableForBranchAsync(branchId, cancellationToken);
         var leaves = await _leaveRequests.GetApprovedLeavesAsync(ids, ToDateTime(fromDate), ToDateTime(toDate), cancellationToken);
-        return new SchedulingContext(branchId, users.ToDictionary(u => u.Id), shifts.ToDictionary(s => s.Id), leaves);
+        var secondary = await _secondaryPositions.GetByUserIdsAsync(ids, cancellationToken);
+        return new SchedulingContext(branchId, users.ToDictionary(u => u.Id), shifts.ToDictionary(s => s.Id), leaves, secondary);
     }
 
     /// <summary>Lịch hiệu lực của các nhân viên liên quan, rộng hơn khoảng xếp 1 ngày mỗi phía (ca đêm kéo sang).</summary>
@@ -378,6 +421,7 @@ public class ScheduleService : IScheduleService
         UserId = p.UserId,
         ShiftId = p.Shift.Id,
         BranchId = branchId,
+        PositionId = p.PositionId,
         WorkDate = p.Date,
         Status = ScheduleStatus.Scheduled,
         IsPublished = false,
@@ -405,8 +449,20 @@ public class ScheduleService : IScheduleService
 
     /// <summary>Nhân viên và khung ca hợp lệ của chi nhánh, dùng để kiểm tra từng ca dự định xếp.</summary>
     private sealed record SchedulingContext(
-        int BranchId, IReadOnlyDictionary<int, User> Users, IReadOnlyDictionary<int, Shift> Shifts, IReadOnlyList<ApprovedLeave> Leaves)
+        int BranchId, IReadOnlyDictionary<int, User> Users, IReadOnlyDictionary<int, Shift> Shifts, IReadOnlyList<ApprovedLeave> Leaves,
+        IReadOnlyDictionary<int, IReadOnlyList<int>> SecondaryPositions)
     {
+        /// <summary>Không ghi vị trí thì luôn hợp lệ; có ghi thì phải là chức vụ chính hoặc kiêm nhiệm.</summary>
+        public bool IsQualified(int userId, int? positionId) =>
+            positionId is not { } position ||
+            (Users.TryGetValue(userId, out var user) && PositionStaffing.IsQualified(user.PositionId,
+                SecondaryPositions.GetValueOrDefault(userId) ?? Array.Empty<int>(), position));
+
+        public string? ValidatePosition(int userId, int? positionId, DateOnly workDate) =>
+            IsQualified(userId, positionId)
+                ? null
+                : $"{Label(userId)}: không đảm nhiệm vị trí đã chọn ngày {workDate:dd/MM/yyyy} (không phải chức vụ chính hay kiêm nhiệm).";
+
         public string Label(int userId) =>
             Users.TryGetValue(userId, out var u) ? $"{u.EmployeeCode} – {u.FullName}" : $"Nhân viên #{userId}";
 

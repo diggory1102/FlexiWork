@@ -19,6 +19,10 @@ DROP TABLE IF EXISTS attrition_risk_snapshots;
 DROP TABLE IF EXISTS assistant_drafts;
 DROP TABLE IF EXISTS assistant_messages;
 DROP TABLE IF EXISTS assistant_conversations;
+DROP TABLE IF EXISTS user_secondary_positions;
+DROP TABLE IF EXISTS shift_position_requirements;
+DROP TABLE IF EXISTS availability_slots;
+DROP TABLE IF EXISTS availability_weeks;
 DROP TABLE IF EXISTS shift_staffing_rules;
 DROP TABLE IF EXISTS payslip_items;
 DROP TABLE IF EXISTS payslips;
@@ -220,6 +224,58 @@ CREATE TABLE shift_staffing_rules (
     CONSTRAINT fk_staffing_rule_user FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB COMMENT='Ngoại lệ định biên ca theo chi nhánh (ngày cụ thể / thứ trong tuần)';
 
+-- 3.2c. Lịch rảnh nhân viên đăng ký theo tuần (tự phân ca): tuần đã nộp và các ô (ngày, ca) làm được
+CREATE TABLE availability_weeks (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    week_start DATE NOT NULL COMMENT 'Thứ Hai của tuần đăng ký',
+    submitted_at DATETIME NOT NULL COMMENT 'Lần nộp / sửa gần nhất',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NULL ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_availability_week (user_id, week_start),
+    INDEX idx_availability_week_start (week_start),
+    CONSTRAINT fk_availability_week_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB COMMENT='Lịch rảnh nhân viên đã nộp theo tuần';
+
+CREATE TABLE availability_slots (
+    week_id BIGINT NOT NULL,
+    work_date DATE NOT NULL,
+    shift_id INT NOT NULL,
+    PRIMARY KEY (week_id, work_date, shift_id),
+    CONSTRAINT fk_availability_slot_week FOREIGN KEY (week_id) REFERENCES availability_weeks(id) ON DELETE CASCADE,
+    CONSTRAINT fk_availability_slot_shift FOREIGN KEY (shift_id) REFERENCES shifts(id) ON DELETE CASCADE
+) ENGINE=InnoDB COMMENT='Các ca nhân viên làm được trong tuần đã nộp lịch rảnh';
+
+-- 3.2d. Định biên theo vị trí của ca tại chi nhánh (mặc định hoặc ngoại lệ theo thứ / ngày)
+CREATE TABLE shift_position_requirements (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    branch_id INT NOT NULL,
+    shift_id INT NOT NULL,
+    scope_key VARCHAR(20) NOT NULL COMMENT 'default (mọi ngày), dow:1..7 (theo thứ) hoặc date:yyyy-MM-dd (một ngày)',
+    position_id INT NOT NULL,
+    headcount INT NOT NULL COMMENT 'Số người cần cho chức vụ này; 0 = phạm vi này không cần',
+    created_by INT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NULL ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_position_requirement (branch_id, shift_id, scope_key, position_id),
+    CONSTRAINT fk_position_req_branch FOREIGN KEY (branch_id) REFERENCES branches(id) ON DELETE CASCADE,
+    CONSTRAINT fk_position_req_shift FOREIGN KEY (shift_id) REFERENCES shifts(id) ON DELETE CASCADE,
+    CONSTRAINT fk_position_req_position FOREIGN KEY (position_id) REFERENCES positions(id) ON DELETE CASCADE,
+    CONSTRAINT fk_position_req_user FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB COMMENT='Định biên theo vị trí của ca tại chi nhánh';
+
+-- 3.2e. Chức vụ kiêm nhiệm: những vị trí nhân viên làm thay được ngoài chức vụ chính
+CREATE TABLE user_secondary_positions (
+    user_id INT NOT NULL,
+    position_id INT NOT NULL,
+    created_by INT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (user_id, position_id),
+    CONSTRAINT fk_secondary_position_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    CONSTRAINT fk_secondary_position_position FOREIGN KEY (position_id) REFERENCES positions(id) ON DELETE CASCADE,
+    CONSTRAINT fk_secondary_position_creator FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB COMMENT='Chức vụ kiêm nhiệm của nhân viên';
+
 -- 3.3. Quy tắc xử lý vi phạm giờ giấc (Violation Rules) — theo bậc, áp dụng toàn công ty
 CREATE TABLE violation_rules (
     id INT AUTO_INCREMENT PRIMARY KEY,
@@ -247,6 +303,7 @@ CREATE TABLE schedules (
     user_id INT NOT NULL,
     shift_id INT NOT NULL,
     branch_id INT NOT NULL,
+    position_id INT NULL COMMENT 'Vị trí đứng trong ca; NULL = theo chức vụ chính',
     work_date DATE NOT NULL,
     status VARCHAR(20) NOT NULL DEFAULT 'scheduled' COMMENT 'scheduled, in_progress, completed, absent, cancelled, on_leave',
     is_published TINYINT(1) NOT NULL DEFAULT 0 COMMENT '0: Lịch nháp (nhân viên chưa thấy), 1: Đã công bố',

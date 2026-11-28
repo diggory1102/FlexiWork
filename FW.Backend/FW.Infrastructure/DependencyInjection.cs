@@ -139,6 +139,9 @@ public static class DependencyInjection
         services.AddScoped<IShiftRepository, ShiftRepository>();
         services.AddScoped<IShiftStaffingRuleRepository, ShiftStaffingRuleRepository>();
         services.AddScoped<IScheduleRepository, ScheduleRepository>();
+        services.AddScoped<IAvailabilityRepository, AvailabilityRepository>();
+        services.AddScoped<IShiftPositionRequirementRepository, ShiftPositionRequirementRepository>();
+        services.AddScoped<IUserSecondaryPositionRepository, UserSecondaryPositionRepository>();
         services.AddScoped<IAttendanceLogRepository, AttendanceLogRepository>();
         services.AddScoped<IAttendanceAttemptRepository, AttendanceAttemptRepository>();
         services.AddScoped<IFaceProfileRepository, FaceProfileRepository>();

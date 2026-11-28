@@ -43,11 +43,14 @@ public class ScheduleRepository : BaseRepository<Schedule, long>, IScheduleRepos
             SELECT s.`id` AS Id, s.`user_id` AS UserId, u.`employee_code` AS EmployeeCode, u.`full_name` AS FullName,
                    s.`shift_id` AS ShiftId, sh.`shift_code` AS ShiftCode, sh.`name` AS ShiftName,
                    sh.`start_time` AS StartTime, sh.`end_time` AS EndTime, sh.`is_cross_day` AS IsCrossDay,
-                   s.`branch_id` AS BranchId, s.`work_date` AS WorkDate, s.`status` AS Status,
+                   s.`branch_id` AS BranchId, s.`position_id` AS AssignedPositionId,
+                   COALESCE(s.`position_id`, u.`position_id`) AS PositionId, p.`title` AS PositionTitle,
+                   s.`work_date` AS WorkDate, s.`status` AS Status,
                    s.`is_published` AS IsPublished, s.`published_at` AS PublishedAt
             FROM `schedules` s
             JOIN `users` u ON u.`id` = s.`user_id`
             JOIN `shifts` sh ON sh.`id` = s.`shift_id`
+            LEFT JOIN `positions` p ON p.`id` = COALESCE(s.`position_id`, u.`position_id`)
             WHERE {string.Join(" AND ", conditions)}
             ORDER BY s.`work_date`, sh.`start_time`, u.`full_name`
             """;
@@ -122,16 +125,17 @@ public class ScheduleRepository : BaseRepository<Schedule, long>, IScheduleRepos
         foreach (var batch in schedules.Chunk(InsertBatchSize))
         {
             var sql = new StringBuilder(
-                "INSERT INTO `schedules` (`user_id`, `shift_id`, `branch_id`, `work_date`, `status`, `is_published`, `published_at`, `created_by`) VALUES ");
+                "INSERT INTO `schedules` (`user_id`, `shift_id`, `branch_id`, `position_id`, `work_date`, `status`, `is_published`, `published_at`, `created_by`) VALUES ");
             var parameters = new DynamicParameters();
             for (var i = 0; i < batch.Length; i++)
             {
                 var s = batch[i];
                 if (i > 0) sql.Append(", ");
-                sql.Append($"(@U{i}, @Sh{i}, @B{i}, @D{i}, @St{i}, @P{i}, @Pa{i}, @C{i})");
+                sql.Append($"(@U{i}, @Sh{i}, @B{i}, @Po{i}, @D{i}, @St{i}, @P{i}, @Pa{i}, @C{i})");
                 parameters.Add($"U{i}", s.UserId);
                 parameters.Add($"Sh{i}", s.ShiftId);
                 parameters.Add($"B{i}", s.BranchId);
+                parameters.Add($"Po{i}", s.PositionId);
                 parameters.Add($"D{i}", s.WorkDate.Date);
                 parameters.Add($"St{i}", s.Status);
                 parameters.Add($"P{i}", s.IsPublished);
@@ -164,15 +168,23 @@ public class ScheduleRepository : BaseRepository<Schedule, long>, IScheduleRepos
         }, cancellationToken);
     }
 
-    public async Task<bool> TryReassignAsync(long scheduleId, int fromUserId, int toUserId, CancellationToken cancellationToken = default)
+    public async Task<bool> TryReassignAsync(long scheduleId, int fromUserId, int toUserId, int? positionId,
+        CancellationToken cancellationToken = default)
     {
         const string sql = """
-            UPDATE `schedules` SET `user_id` = @ToUserId
+            UPDATE `schedules` SET `user_id` = @ToUserId, `position_id` = @PositionId
             WHERE `id` = @Id AND `user_id` = @FromUserId AND `status` = @Scheduled
             """;
-        return await ExecuteAsync(sql, new { Id = scheduleId, FromUserId = fromUserId, ToUserId = toUserId, Scheduled = ScheduleStatus.Scheduled },
-            cancellationToken) == 1;
+        return await ExecuteAsync(sql, new
+        {
+            Id = scheduleId, FromUserId = fromUserId, ToUserId = toUserId, PositionId = positionId, Scheduled = ScheduleStatus.Scheduled
+        }, cancellationToken) == 1;
     }
+
+    public async Task<bool> TrySetPositionAsync(long scheduleId, int? positionId, CancellationToken cancellationToken = default) =>
+        // Đếm theo dòng khớp điều kiện (MySqlConnector mặc định), nên đặt lại đúng vị trí cũ vẫn tính là thành công
+        await ExecuteAsync("UPDATE `schedules` SET `position_id` = @PositionId WHERE `id` = @Id AND `status` = @Scheduled",
+            new { Id = scheduleId, PositionId = positionId, Scheduled = ScheduleStatus.Scheduled }, cancellationToken) == 1;
 
     public async Task<IReadOnlyDictionary<int, int>> GetDraftCountsByUserAsync(int branchId, DateTime fromDate, DateTime toDate,
         CancellationToken cancellationToken = default)

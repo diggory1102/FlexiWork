@@ -38,6 +38,11 @@ INSERT INTO violation_rules (violation_type, min_minutes, deduct_work_units, pen
 ON DUPLICATE KEY UPDATE description = description;
 
 INSERT INTO system_settings (setting_key, setting_value, description) VALUES
+('availability_deadline_day', '4', 'Hạn đăng ký lịch rảnh cho tuần sau: thứ trong tuần (1 = Thứ Hai … 7 = Chủ nhật)'),
+('availability_deadline_time', '12:00', 'Hạn đăng ký lịch rảnh cho tuần sau: giờ HH:mm'),
+('schedule_max_shifts_per_day', '1', 'Tự phân ca: số ca tối đa mỗi người mỗi ngày'),
+('schedule_part_time_max_weekly_hours', '40', 'Tự phân ca: số giờ tối đa mỗi tuần của nhân viên bán thời gian'),
+('schedule_min_rest_hours', '8', 'Tự phân ca: số giờ nghỉ tối thiểu giữa hai ca'),
 ('standard_work_days', '26', 'Số công chuẩn trong tháng (dùng tính lương nhân viên toàn thời gian)'),
 ('annual_leave_days', '12', 'Số ngày phép năm mặc định của mỗi nhân viên (khi chưa khởi tạo quỹ phép riêng)')
 ON DUPLICATE KEY UPDATE setting_key = setting_key;

@@ -69,6 +69,15 @@ public class SchedulesController : ApiControllerBase
         return Success(count, $"Đã xóa {count} ca nháp.");
     }
 
+    /// <summary>Đổi vị trí đứng của một ca chưa chấm công (chức vụ chính hoặc kiêm nhiệm của người làm ca).</summary>
+    [HttpPut("{id:long}/position")]
+    [Authorize(Roles = RoleNames.Managers)]
+    public async Task<IActionResult> SetPosition(long id, [FromBody] SchedulePositionRequest request, CancellationToken cancellationToken)
+    {
+        await _scheduleService.SetPositionAsync(id, request, cancellationToken);
+        return Success("Đã cập nhật vị trí của ca.");
+    }
+
     /// <summary>Lịch nháp: xóa hẳn. Lịch đã công bố và chưa tới giờ: hủy ca (giữ lại để đối soát).</summary>
     [HttpDelete("{id:long}")]
     [Authorize(Roles = RoleNames.Managers)]

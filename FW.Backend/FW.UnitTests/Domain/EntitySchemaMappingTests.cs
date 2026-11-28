@@ -25,6 +25,8 @@ public class EntitySchemaMappingTests
         { typeof(Shift), "shifts" },
         { typeof(ShiftStaffingRule), "shift_staffing_rules" },
         { typeof(Schedule), "schedules" },
+        { typeof(AvailabilityWeek), "availability_weeks" },
+        { typeof(ShiftPositionRequirement), "shift_position_requirements" },
         { typeof(FaceProfile), "face_profiles" },
         { typeof(ViolationRule), "violation_rules" },
         { typeof(AttendanceLog), "attendance_logs" },

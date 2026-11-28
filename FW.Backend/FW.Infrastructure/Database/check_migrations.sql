@@ -1,5 +1,5 @@
 -- =============================================================================
--- Kiểm tra CSDL đã chạy đủ migration 001 → 018 chưa. CHỈ ĐỌC: không tạo, sửa hay xóa gì.
+-- Kiểm tra CSDL đã chạy đủ migration 001 → 019 chưa. CHỈ ĐỌC: không tạo, sửa hay xóa gì.
 -- Chạy được trên MySQL 8 và TiDB. Cách chạy: docs/DEPLOY.md, mục "Khi cập nhật CSDL về sau".
 --
 -- Bảng 1: mỗi migration một dòng. "OK" = đủ bảng / cột / chỉ mục / khóa ngoại; "THIEU" = cột muc_thieu nêu thứ còn thiếu.
@@ -356,6 +356,46 @@ WITH expected AS (
     UNION ALL SELECT '018', 'fk', 'attrition_risk_snapshots', 'user_id->users', 'fk_attrition_user'
     UNION ALL SELECT '018', 'unique', 'attrition_risk_snapshots', 'user_id,week_start', 'uq_attrition_user_week'
     UNION ALL SELECT '018', 'index', 'attrition_risk_snapshots', 'week_start,score', 'idx_attrition_week'
+    UNION ALL SELECT '019', 'table', 'availability_weeks', 'availability_weeks', 'availability_weeks'
+    UNION ALL SELECT '019', 'column', 'availability_weeks', 'id', 'id'
+    UNION ALL SELECT '019', 'column', 'availability_weeks', 'user_id', 'user_id'
+    UNION ALL SELECT '019', 'column', 'availability_weeks', 'week_start', 'week_start'
+    UNION ALL SELECT '019', 'column', 'availability_weeks', 'submitted_at', 'submitted_at'
+    UNION ALL SELECT '019', 'column', 'availability_weeks', 'created_at', 'created_at'
+    UNION ALL SELECT '019', 'column', 'availability_weeks', 'updated_at', 'updated_at'
+    UNION ALL SELECT '019', 'unique', 'availability_weeks', 'user_id,week_start', 'uq_availability_week'
+    UNION ALL SELECT '019', 'index', 'availability_weeks', 'week_start', 'idx_availability_week_start'
+    UNION ALL SELECT '019', 'fk', 'availability_weeks', 'user_id->users', 'fk_availability_week_user'
+    UNION ALL SELECT '019', 'table', 'availability_slots', 'availability_slots', 'availability_slots'
+    UNION ALL SELECT '019', 'column', 'availability_slots', 'week_id', 'week_id'
+    UNION ALL SELECT '019', 'column', 'availability_slots', 'work_date', 'work_date'
+    UNION ALL SELECT '019', 'column', 'availability_slots', 'shift_id', 'shift_id'
+    UNION ALL SELECT '019', 'fk', 'availability_slots', 'week_id->availability_weeks', 'fk_availability_slot_week'
+    UNION ALL SELECT '019', 'fk', 'availability_slots', 'shift_id->shifts', 'fk_availability_slot_shift'
+    UNION ALL SELECT '019', 'table', 'shift_position_requirements', 'shift_position_requirements', 'shift_position_requirements'
+    UNION ALL SELECT '019', 'column', 'shift_position_requirements', 'id', 'id'
+    UNION ALL SELECT '019', 'column', 'shift_position_requirements', 'branch_id', 'branch_id'
+    UNION ALL SELECT '019', 'column', 'shift_position_requirements', 'shift_id', 'shift_id'
+    UNION ALL SELECT '019', 'column', 'shift_position_requirements', 'scope_key', 'scope_key'
+    UNION ALL SELECT '019', 'column', 'shift_position_requirements', 'position_id', 'position_id'
+    UNION ALL SELECT '019', 'column', 'shift_position_requirements', 'headcount', 'headcount'
+    UNION ALL SELECT '019', 'column', 'shift_position_requirements', 'created_by', 'created_by'
+    UNION ALL SELECT '019', 'column', 'shift_position_requirements', 'created_at', 'created_at'
+    UNION ALL SELECT '019', 'column', 'shift_position_requirements', 'updated_at', 'updated_at'
+    UNION ALL SELECT '019', 'unique', 'shift_position_requirements', 'branch_id,shift_id,scope_key,position_id', 'uq_position_requirement'
+    UNION ALL SELECT '019', 'fk', 'shift_position_requirements', 'branch_id->branches', 'fk_position_req_branch'
+    UNION ALL SELECT '019', 'fk', 'shift_position_requirements', 'shift_id->shifts', 'fk_position_req_shift'
+    UNION ALL SELECT '019', 'fk', 'shift_position_requirements', 'position_id->positions', 'fk_position_req_position'
+    UNION ALL SELECT '019', 'fk', 'shift_position_requirements', 'created_by->users', 'fk_position_req_user'
+    UNION ALL SELECT '019', 'table', 'user_secondary_positions', 'user_secondary_positions', 'user_secondary_positions'
+    UNION ALL SELECT '019', 'column', 'user_secondary_positions', 'user_id', 'user_id'
+    UNION ALL SELECT '019', 'column', 'user_secondary_positions', 'position_id', 'position_id'
+    UNION ALL SELECT '019', 'column', 'user_secondary_positions', 'created_by', 'created_by'
+    UNION ALL SELECT '019', 'column', 'user_secondary_positions', 'created_at', 'created_at'
+    UNION ALL SELECT '019', 'fk', 'user_secondary_positions', 'user_id->users', 'fk_secondary_position_user'
+    UNION ALL SELECT '019', 'fk', 'user_secondary_positions', 'position_id->positions', 'fk_secondary_position_position'
+    UNION ALL SELECT '019', 'fk', 'user_secondary_positions', 'created_by->users', 'fk_secondary_position_creator'
+    UNION ALL SELECT '019', 'column', 'schedules', 'position_id', 'position_id'
 ),
 actual AS (
     SELECT 'table' AS kind, LOWER(table_name) AS tbl, LOWER(table_name) AS obj
@@ -412,6 +452,11 @@ FROM leave_types WHERE category = 'explanation'
 UNION ALL
 SELECT '006 system_settings.annual_leave_days', CASE WHEN COUNT(*) > 0 THEN 'OK' ELSE 'THIEU' END
 FROM system_settings WHERE setting_key = 'annual_leave_days'
+UNION ALL
+-- Thiếu dòng nào cũng không sao: ứng dụng dùng giá trị mặc định tương ứng
+SELECT '019 system_settings (5 khoa xep lich)', CASE WHEN COUNT(*) = 5 THEN 'OK' ELSE 'THIEU MOT PHAN (dung mac dinh)' END
+FROM system_settings WHERE setting_key IN ('availability_deadline_day', 'availability_deadline_time',
+    'schedule_max_shifts_per_day', 'schedule_part_time_max_weekly_hours', 'schedule_min_rest_hours')
 UNION ALL
 -- Thiếu dòng này không sao: ứng dụng dùng hệ số mặc định 1,5 (seed bản triển khai không thêm dòng này)
 SELECT '011 system_settings.overtime_multiplier', CASE WHEN COUNT(*) > 0 THEN 'OK' ELSE 'KHONG CO (dung mac dinh 1.5)' END

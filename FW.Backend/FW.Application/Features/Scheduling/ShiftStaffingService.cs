@@ -33,6 +33,8 @@ public class ShiftStaffingService : IShiftStaffingService
     public const int MaxRangeDays = ScheduleService.MaxRangeDays;
 
     private readonly IShiftStaffingRuleRepository _rules;
+    private readonly IShiftPositionRequirementRepository _requirements;
+    private readonly IPositionRepository _positions;
     private readonly IShiftRepository _shifts;
     private readonly IBranchRepository _branches;
     private readonly ICurrentUserService _currentUser;
@@ -40,12 +42,16 @@ public class ShiftStaffingService : IShiftStaffingService
 
     public ShiftStaffingService(
         IShiftStaffingRuleRepository rules,
+        IShiftPositionRequirementRepository requirements,
+        IPositionRepository positions,
         IShiftRepository shifts,
         IBranchRepository branches,
         ICurrentUserService currentUser,
         IDateTimeProvider clock)
     {
         _rules = rules;
+        _requirements = requirements;
+        _positions = positions;
         _shifts = shifts;
         _branches = branches;
         _currentUser = currentUser;
@@ -76,7 +82,7 @@ public class ShiftStaffingService : IShiftStaffingService
         {
             BranchId = branchId,
             ShiftId = shift.Id,
-            ScopeKey = BuildScopeKey(request),
+            ScopeKey = StaffingScopeKeys.Build(request.Scope, request.Date, request.DayOfWeek, _clock.Today),
             MinStaff = request.MinStaff,
             MaxStaff = request.MaxStaff,
             Note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim(),
@@ -109,17 +115,28 @@ public class ShiftStaffingService : IShiftStaffingService
         var shifts = await _shifts.GetAvailableForBranchAsync(branch, cancellationToken);
         var rules = (await _rules.GetForRangeAsync(branch, fromDate.ToDateTime(TimeOnly.MinValue), toDate.ToDateTime(TimeOnly.MinValue), cancellationToken))
             .ToLookup(r => r.ShiftId);
+        var requirements = (await _requirements.GetForRangeAsync(branch, fromDate.ToDateTime(TimeOnly.MinValue),
+            toDate.ToDateTime(TimeOnly.MinValue), cancellationToken)).ToLookup(r => r.ShiftId);
+        var titles = requirements.Count == 0
+            ? new Dictionary<int, string>()
+            : (await _positions.GetAllAsync(cancellationToken)).ToDictionary(p => p.Id, p => p.Title);
 
         var result = new List<EffectiveStaffingDto>();
         foreach (var shift in shifts)
         {
             var shiftRules = rules[shift.Id].ToList();
+            var shiftRequirements = requirements[shift.Id].ToList();
             for (var day = fromDate; day <= toDate; day = day.AddDays(1))
             {
                 var limits = ShiftStaffing.Resolve(shift, shiftRules, day.ToDateTime(TimeOnly.MinValue));
-                if (limits.IsLimited)
+                var positions = PositionStaffing.Resolve(shiftRequirements, day.ToDateTime(TimeOnly.MinValue));
+                if (limits.IsLimited || positions.Total > 0)
                 {
-                    result.Add(new EffectiveStaffingDto(shift.Id, day, limits.Min, limits.Max, EffectiveStaffingDto.SourceName(limits.Source), limits.Note));
+                    result.Add(new EffectiveStaffingDto(shift.Id, day, PositionStaffing.EffectiveMin(limits.Min, positions), limits.Max,
+                        EffectiveStaffingDto.SourceName(limits.Source), limits.Note,
+                        positions.Positions.Where(p => titles.ContainsKey(p.PositionId))
+                            .Select(p => new PositionHeadcountDto(p.PositionId, titles[p.PositionId], p.Headcount))
+                            .ToList()));
                 }
             }
         }
@@ -134,27 +151,6 @@ public class ShiftStaffingService : IShiftStaffingService
         var branchId = requested ?? _currentUser.GetBranchScope() ?? throw new BadRequestException("Vui lòng chọn chi nhánh.");
         _currentUser.EnsureCanAccessBranch(branchId);
         return branchId;
-    }
-
-    private string BuildScopeKey(StaffingRuleRequest request)
-    {
-        switch (request.Scope)
-        {
-            case StaffingScopes.Date:
-            {
-                var date = request.Date ?? throw new BadRequestException("Vui lòng chọn ngày áp dụng.");
-                if (date < _clock.Today) throw new BadRequestException("Không đặt được ngoại lệ cho ngày đã qua.");
-                if (date.DayNumber - _clock.Today.DayNumber > ScheduleService.MaxAdvanceDays)
-                {
-                    throw new BadRequestException($"Chỉ đặt ngoại lệ trước tối đa {ScheduleService.MaxAdvanceDays} ngày.");
-                }
-                return ShiftStaffing.DateKey(date.ToDateTime(TimeOnly.MinValue));
-            }
-            case StaffingScopes.Weekday:
-                return ShiftStaffing.WeekdayKey(request.DayOfWeek ?? throw new BadRequestException("Vui lòng chọn thứ trong tuần."));
-            default:
-                throw new BadRequestException("Phạm vi áp dụng không hợp lệ (date hoặc weekday).");
-        }
     }
 
     private async Task<IReadOnlyList<StaffingRuleDto>> ToDtosAsync(IReadOnlyList<ShiftStaffingRule> rules, CancellationToken cancellationToken)

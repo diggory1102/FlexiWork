@@ -17,6 +17,9 @@ public class Schedule : BaseEntity<long>, IAuditableEntity
     /// <summary>Chi nhánh nơi làm ca này (dùng để kiểm tra Geofence/Wi-Fi khi chấm công).</summary>
     public int BranchId { get; set; }
 
+    /// <summary>Vị trí (chức vụ) người này đứng trong ca; null = theo chức vụ chính của họ.</summary>
+    public int? PositionId { get; set; }
+
     /// <summary>Ngày làm việc (chỉ dùng phần ngày); ca qua ngày tính theo ngày bắt đầu ca.</summary>
     public DateTime WorkDate { get; set; }
 

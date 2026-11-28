@@ -189,13 +189,14 @@ public class LeaveApprovalService : ILeaveApprovalService
         var plan = await _checker.LoadSwapAsync(request.UserId, request.SourceScheduleId ?? 0, request.TargetScheduleId, request.TargetUserId,
             cancellationToken);
         await _checker.EnsureSwapFeasibleAsync(plan, excludeRequestId: request.Id, RequestViewpoint.Reviewer, cancellationToken);
+        var positions = await _checker.ResolveSwapPositionsAsync(plan, cancellationToken);
 
         await _unitOfWork.ExecuteInTransactionAsync(async ct =>
         {
-            var moved = await _schedules.TryReassignAsync(plan.Source.Schedule.Id, request.UserId, plan.Colleague.Id, ct);
+            var moved = await _schedules.TryReassignAsync(plan.Source.Schedule.Id, request.UserId, plan.Colleague.Id, positions.Source, ct);
             if (moved && plan.Target is not null)
             {
-                moved = await _schedules.TryReassignAsync(plan.Target.Schedule.Id, plan.Colleague.Id, request.UserId, ct);
+                moved = await _schedules.TryReassignAsync(plan.Target.Schedule.Id, plan.Colleague.Id, request.UserId, positions.Target, ct);
             }
             if (!moved) throw new BadRequestException("Lịch vừa thay đổi (ca đã được chấm công hoặc chuyển người) — tải lại rồi thử lại.");
             await CompleteAsync(request.Id, RequestStatus.Approved, me, now, note, ct);

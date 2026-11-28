@@ -19,12 +19,14 @@ public record ScheduleDto(
     DateOnly WorkDate,
     string Status,
     bool IsPublished,
-    DateTime? PublishedAt)
+    DateTime? PublishedAt,
+    int? PositionId,
+    string? PositionTitle)
 {
     public static ScheduleDto From(ScheduleDetail d) => new(
         d.Id, d.UserId, d.EmployeeCode, d.FullName, d.ShiftId, d.ShiftCode, d.ShiftName,
         ShiftTime.Format(d.StartTime), ShiftTime.Format(d.EndTime), d.IsCrossDay, d.BranchId,
-        DateOnly.FromDateTime(d.WorkDate), d.Status, d.IsPublished, d.PublishedAt);
+        DateOnly.FromDateTime(d.WorkDate), d.Status, d.IsPublished, d.PublishedAt, d.PositionId, d.PositionTitle);
 }
 
 /// <summary>Xem lịch chi nhánh (lưới tuần / tháng). Quản lý luôn bị giới hạn về chi nhánh của mình.</summary>
@@ -59,6 +61,17 @@ public class ScheduleItemRequest
     public int ShiftId { get; set; }
 
     public DateOnly WorkDate { get; set; }
+
+    /// <summary>Vị trí đứng trong ca (chức vụ chính hoặc kiêm nhiệm); bỏ trống = theo chức vụ chính.</summary>
+    [Range(1, int.MaxValue, ErrorMessage = "Vị trí không hợp lệ.")]
+    public int? PositionId { get; set; }
+}
+
+public class SchedulePositionRequest
+{
+    /// <summary>Chức vụ chính hoặc kiêm nhiệm của người làm ca; null = quay về theo chức vụ chính.</summary>
+    [Range(1, int.MaxValue, ErrorMessage = "Vị trí không hợp lệ.")]
+    public int? PositionId { get; set; }
 }
 
 /// <summary>Xếp nhiều ca một lần (cả tuần / tháng, ca xoay do giao diện sinh sẵn). Lịch tạo ra ở dạng nháp.</summary>

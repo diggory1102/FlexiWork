@@ -39,6 +39,10 @@ public static class DependencyInjection
         services.AddScoped<IAttendancePolicyService, AttendancePolicyService>();
         services.AddScoped<IScheduleService, ScheduleService>();
         services.AddScoped<IShiftStaffingService, ShiftStaffingService>();
+        services.AddScoped<ISchedulingSettingsService, SchedulingSettingsService>();
+        services.AddScoped<IAvailabilityService, AvailabilityService>();
+        services.AddScoped<IPositionRequirementService, PositionRequirementService>();
+        services.AddScoped<IStaffPositionService, StaffPositionService>();
         services.AddScoped<IAttendanceService, AttendanceService>();
         services.AddScoped<IAttendanceLogService, AttendanceLogService>();
         services.AddScoped<IAttendanceAdjustmentService, AttendanceAdjustmentService>();

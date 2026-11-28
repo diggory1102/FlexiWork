@@ -14,6 +14,15 @@ public static class SystemSettingKeys
 
     /// <summary>Số ngày phép năm mặc định của mỗi nhân viên khi chưa khởi tạo quỹ phép riêng.</summary>
     public const string AnnualLeaveDays = "annual_leave_days";
+
+    /// <summary>Hạn đăng ký lịch rảnh cho tuần sau: thứ (1–7) và giờ "HH:mm".</summary>
+    public const string AvailabilityDeadlineDay = "availability_deadline_day";
+    public const string AvailabilityDeadlineTime = "availability_deadline_time";
+
+    /// <summary>Giới hạn khi tự phân ca.</summary>
+    public const string MaxShiftsPerDay = "schedule_max_shifts_per_day";
+    public const string PartTimeMaxWeeklyHours = "schedule_part_time_max_weekly_hours";
+    public const string MinRestHours = "schedule_min_rest_hours";
 }
 
 public interface IAttendancePolicyService

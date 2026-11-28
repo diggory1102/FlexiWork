@@ -71,7 +71,7 @@ public partial class LeaveRequestServiceTests
 
         // Xếp thêm ca vào ngày đã duyệt nghỉ → bị chặn
         var schedules = new ScheduleService(new ScheduleRepository(s), new ShiftRepository(s), new ShiftStaffingRuleRepository(s), new BranchRepository(s), new UserRepository(s),
-            new LeaveRequestRepository(s), new RecordingNotifier(), s, new TestUser(HrId, null, RoleNames.Hr), new FixedClock());
+            new LeaveRequestRepository(s), new UserSecondaryPositionRepository(s), new RecordingNotifier(), s, new TestUser(HrId, null, RoleNames.Hr), new FixedClock());
         var afternoon = await NewShiftAsync(s, 13, 17);
         var blocked = await Assert.ThrowsAsync<BadRequestException>(() => schedules.CreateAsync(new CreateSchedulesRequest
         {

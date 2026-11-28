@@ -336,9 +336,10 @@ public class ShiftTaskService : IShiftTaskService
     private async Task<ScheduleTasksDto> BuildAsync(Schedule schedule, User owner, CancellationToken cancellationToken)
     {
         var shift = (await _shifts.GetByIdsAsync(new[] { schedule.ShiftId }, includeDeleted: true, cancellationToken)).Single();
+        var positionId = schedule.PositionId ?? owner.PositionId; // checklist theo vị trí đứng trong ca này
         if (schedule.Status == ScheduleStatus.InProgress)
         {
-            await _assignments.AssignForScheduleAsync(schedule.Id, schedule.UserId, schedule.ShiftId, schedule.BranchId, owner.PositionId,
+            await _assignments.AssignForScheduleAsync(schedule.Id, schedule.UserId, schedule.ShiftId, schedule.BranchId, positionId,
                 cancellationToken);
         }
 
@@ -352,7 +353,7 @@ public class ShiftTaskService : IShiftTaskService
         else
         {
             var preview = schedule.Status == ScheduleStatus.Scheduled
-                ? await _tasks.GetApplicableAsync(schedule.ShiftId, schedule.BranchId, owner.PositionId, cancellationToken)
+                ? await _tasks.GetApplicableAsync(schedule.ShiftId, schedule.BranchId, positionId, cancellationToken)
                 : Array.Empty<ShiftTask>();
             tasks = ShiftTaskRules.Sort(preview, t => t).Select(TaskItemDto.Preview).ToList();
         }

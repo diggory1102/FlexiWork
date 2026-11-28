@@ -16,6 +16,11 @@ public sealed record ScheduledShift(Schedule Schedule, Shift Shift)
 /// <summary>Đơn đổi ca đã nạp: ca nhường đi, ca nhận lại (null = nhờ làm thay) và đồng nghiệp.</summary>
 public sealed record SwapPlan(ScheduledShift Source, ScheduledShift? Target, User Colleague);
 
+/// <summary>Vị trí ghi trên hai ca sau khi đổi người.</summary>
+/// <param name="Source">Ca người tạo đơn nhường cho đồng nghiệp.</param>
+/// <param name="Target">Ca người tạo đơn nhận lại (null khi chỉ nhờ làm thay).</param>
+public sealed record SwapPositions(int? Source, int? Target);
+
 /// <summary>Ai đang thao tác — để câu báo lỗi xưng hô cho đúng.</summary>
 public enum RequestViewpoint
 {
@@ -37,6 +42,9 @@ public interface IRequestScheduleChecker
     /// </summary>
     Task EnsureSwapFeasibleAsync(SwapPlan plan, int? excludeRequestId, RequestViewpoint viewpoint, CancellationToken cancellationToken = default);
 
+    /// <summary>Người nhận ca đứng được vị trí đang có thì giữ vị trí đó, không thì ca theo chức vụ chính của người nhận.</summary>
+    Task<SwapPositions> ResolveSwapPositionsAsync(SwapPlan plan, CancellationToken cancellationToken = default);
+
     /// <summary>OT là giờ làm ngoài ca: không được trùng ca đã xếp (nối tiếp ngay sau ca thì được).</summary>
     Task EnsureOvertimeOutsideShiftsAsync(int userId, DateTime startAt, DateTime endAt, CancellationToken cancellationToken = default);
 
@@ -54,15 +62,17 @@ public class RequestScheduleChecker : IRequestScheduleChecker
     private readonly IShiftRepository _shifts;
     private readonly IUserRepository _users;
     private readonly ILeaveRequestRepository _requests;
+    private readonly IUserSecondaryPositionRepository _secondaryPositions;
     private readonly IDateTimeProvider _clock;
 
     public RequestScheduleChecker(IScheduleRepository schedules, IShiftRepository shifts, IUserRepository users,
-        ILeaveRequestRepository requests, IDateTimeProvider clock)
+        ILeaveRequestRepository requests, IUserSecondaryPositionRepository secondaryPositions, IDateTimeProvider clock)
     {
         _schedules = schedules;
         _shifts = shifts;
         _users = users;
         _requests = requests;
+        _secondaryPositions = secondaryPositions;
         _clock = clock;
     }
 
@@ -131,6 +141,21 @@ public class RequestScheduleChecker : IRequestScheduleChecker
         {
             throw new BadRequestException("Ca này đang có một đơn đổi ca khác chờ xử lý.");
         }
+    }
+
+    public async Task<SwapPositions> ResolveSwapPositionsAsync(SwapPlan plan, CancellationToken cancellationToken = default)
+    {
+        var requesterId = plan.Source.Schedule.UserId;
+        var requester = await _users.GetByIdAsync(requesterId, cancellationToken) ?? throw new NotFoundException("Nhân viên", requesterId);
+        var colleague = plan.Colleague;
+        var secondary = await _secondaryPositions.GetByUserIdsAsync(new[] { requesterId, colleague.Id }, cancellationToken);
+        IReadOnlyList<int> Of(int userId) => secondary.GetValueOrDefault(userId) ?? Array.Empty<int>();
+
+        var source = PositionStaffing.Transfer(plan.Source.Schedule.PositionId, requester.PositionId, colleague.PositionId, Of(colleague.Id));
+        var target = plan.Target is null
+            ? null
+            : PositionStaffing.Transfer(plan.Target.Schedule.PositionId, colleague.PositionId, requester.PositionId, Of(requesterId));
+        return new SwapPositions(source, target);
     }
 
     public async Task EnsureOvertimeOutsideShiftsAsync(int userId, DateTime startAt, DateTime endAt, CancellationToken cancellationToken = default)

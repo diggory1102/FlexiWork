@@ -1,4 +1,5 @@
 using FW.Application.Common.Exceptions;
+using FW.Application.Common.Interfaces;
 using FW.Application.Common.Interfaces.Persistence;
 using FW.Application.Common.Models;
 using FW.Domain.Entities;
@@ -111,10 +112,13 @@ public class PositionService : IPositionService
     private readonly IPositionRepository _positions;
     private readonly IUserRepository _users;
 
-    public PositionService(IPositionRepository positions, IUserRepository users)
+    private readonly IDateTimeProvider _clock;
+
+    public PositionService(IPositionRepository positions, IUserRepository users, IDateTimeProvider clock)
     {
         _positions = positions;
         _users = users;
+        _clock = clock;
     }
 
     public async Task<PaginatedResult<PositionDto>> GetPagedAsync(PagedQuery query, CancellationToken cancellationToken = default) =>
@@ -160,6 +164,10 @@ public class PositionService : IPositionService
         if (staff.TotalCount > 0)
         {
             throw new BadRequestException($"Không thể xóa: đang có {staff.TotalCount} nhân sự giữ chức danh này.");
+        }
+        if (await _positions.IsRequiredByShiftsAsync(id, _clock.Today.ToDateTime(TimeOnly.MinValue), cancellationToken))
+        {
+            throw new BadRequestException("Không thể xóa: chức danh đang được dùng trong định biên theo vị trí của ca.");
         }
 
         await _positions.DeleteAsync(id, cancellationToken);

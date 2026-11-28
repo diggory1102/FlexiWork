@@ -12,6 +12,9 @@ public static class StaffingScopes
 
     /// <summary>Mọi thứ trong tuần hằng tuần (VD mọi thứ Bảy).</summary>
     public const string Weekday = "weekday";
+
+    /// <summary>Mọi ngày — chỉ dùng cho định biên theo vị trí (định biên chung lấy mặc định từ khung ca).</summary>
+    public const string Default = "default";
 }
 
 /// <param name="Scope">"date" hoặc "weekday".</param>
@@ -71,9 +74,12 @@ public class StaffingRuleRequest
     public string? Note { get; set; }
 }
 
-/// <summary>Định biên hiệu lực của một ca trong một ngày (đã áp ngoại lệ) — chỉ trả các ô có giới hạn.</summary>
-/// <param name="Source">"default" (mặc định của ca), "weekday" hoặc "date" (ngoại lệ).</param>
-public record EffectiveStaffingDto(int ShiftId, DateOnly Date, int? MinStaff, int? MaxStaff, string Source, string? Note)
+/// <summary>Định biên hiệu lực của một ca trong một ngày (đã áp ngoại lệ) — chỉ trả các ô có giới hạn hoặc có định biên theo vị trí.</summary>
+/// <param name="MinStaff">Số lớn hơn giữa tối thiểu chung và tổng định biên theo vị trí.</param>
+/// <param name="Source">Nguồn của tối thiểu / tối đa chung: "default" (mặc định của ca), "weekday" hoặc "date" (ngoại lệ).</param>
+/// <param name="Positions">Số người cần cho từng chức vụ trong ô này; rỗng = không yêu cầu theo vị trí.</param>
+public record EffectiveStaffingDto(int ShiftId, DateOnly Date, int? MinStaff, int? MaxStaff, string Source, string? Note,
+    IReadOnlyList<PositionHeadcountDto> Positions)
 {
     public static string SourceName(StaffingSource source) => source switch
     {

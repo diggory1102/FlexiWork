@@ -78,7 +78,8 @@ public partial class LeaveRequestServiceTests
         storage ?? new MemoryStorage(), user, new FixedClock(), NullLogger<LeaveRequestService>.Instance);
 
     private static RequestScheduleChecker Checker(DbSession s) =>
-        new(new ScheduleRepository(s), new ShiftRepository(s), new UserRepository(s), new LeaveRequestRepository(s), new FixedClock());
+        new(new ScheduleRepository(s), new ShiftRepository(s), new UserRepository(s), new LeaveRequestRepository(s),
+            new UserSecondaryPositionRepository(s), new FixedClock());
 
     private static LeaveRequestService As(DbSession s, User user, MemoryStorage? storage = null, RecordingNotifier? notes = null) =>
         Service(s, new TestUser(user.Id, user.BranchId), storage, notes);

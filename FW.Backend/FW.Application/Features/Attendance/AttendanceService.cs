@@ -244,7 +244,7 @@ public class AttendanceService : IAttendanceService
         };
 
         var employee = await _users.GetByIdAsync(userId, cancellationToken);
-        var positionId = employee?.PositionId;
+        var positionId = target.Schedule.PositionId ?? employee?.PositionId; // checklist theo vị trí đứng trong ca này
         var uploaded = await UploadAsync(photo, fileName, cancellationToken);
         log.CheckinImageUrl = uploaded.Url;
         try

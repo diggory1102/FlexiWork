@@ -195,7 +195,7 @@ public class OrganizationServiceTests
     {
         Skip.IfNot(_db.IsAvailable, _db.SkipReason);
         await using var session = _db.CreateSession();
-        var service = new PositionService(new PositionRepository(session), new UserRepository(session));
+        var service = new PositionService(new PositionRepository(session), new UserRepository(session), new FW.Infrastructure.Services.DateTimeProvider());
         var title = Unique("Chức danh ", 20);
 
         var created = await service.CreateAsync(new PositionRequest { Title = title, BaseSalaryPerHour = 45000.456m });

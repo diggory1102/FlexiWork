@@ -3,7 +3,8 @@ using FW.Domain.Entities;
 namespace FW.Domain.Services;
 
 /// <summary>Một ca được xếp (hoặc dự định xếp) cho một nhân viên vào một ngày.</summary>
-public record PlannedShift(int UserId, Shift Shift, DateTime WorkDate)
+/// <param name="PositionId">Vị trí đứng trong ca; null = theo chức vụ chính.</param>
+public record PlannedShift(int UserId, Shift Shift, DateTime WorkDate, int? PositionId = null)
 {
     public DateTime Date => WorkDate.Date;
 }

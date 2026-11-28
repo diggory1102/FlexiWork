@@ -94,7 +94,7 @@ public class ColleagueLookupTests
 
         // Màn hình đổi ca: đủ mọi đồng nghiệp đang làm, không có chính mình, người bị khóa hay đã xóa
         var checker = new RequestScheduleChecker(new ScheduleRepository(s), new ShiftRepository(s), new UserRepository(s),
-            new LeaveRequestRepository(s), new FixedClock());
+            new LeaveRequestRepository(s), new UserSecondaryPositionRepository(s), new FixedClock());
         var options = await checker.GetSwapOptionsAsync(requester.Id, schedule.Id);
         Assert.Equal(101, options.Colleagues.Count);
         Assert.Contains(options.Colleagues, c => c.Id == last.Id);
