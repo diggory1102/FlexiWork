@@ -39,7 +39,8 @@ apiClient.interceptors.response.use(
     // VD: mật khẩu vừa được đổi trên thiết bị khác → máy chủ thu hồi token, trang đăng nhập hiện lý do
     if (status === 401 && !error.config?.url?.includes('/auth/login')) {
       const { accessToken, logout } = useAuthStore.getState();
-      if (accessToken) logout(body?.message);
+      // Yêu cầu gửi bằng token cũ (VD: vừa đổi mật khẩu, đã nhận token mới) trả 401 muộn thì không đụng phiên hiện tại
+      if (accessToken && error.config?.headers.Authorization === `Bearer ${accessToken}`) logout(body?.message);
     }
 
     const message =

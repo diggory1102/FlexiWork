@@ -79,7 +79,9 @@ export async function streamChat(
 
   if (!response.ok || !response.body) {
     const json = (await response.json().catch(() => null)) as ApiResponse<unknown> | null;
-    if (response.status === 401 && token) useAuthStore.getState().logout(json?.message);
+    if (response.status === 401 && token && useAuthStore.getState().accessToken === token) {
+      useAuthStore.getState().logout(json?.message);
+    }
     throw new ApiError(json?.message ?? `Lỗi ${response.status}`, response.status, json?.errors ?? []);
   }
 

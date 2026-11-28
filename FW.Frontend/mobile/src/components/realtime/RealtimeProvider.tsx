@@ -1,6 +1,5 @@
 import { useEffect } from 'react';
-import { HubConnectionState, type HubConnection } from '@microsoft/signalr';
-import { createHubConnection } from '@/services/signalrClient';
+import { createHubConnection, keepConnected } from '@/services/signalrClient';
 import { emitChat, useChatStore } from '@/stores/chatStore';
 import { useNotificationStore } from '@/stores/notificationStore';
 import { useBannerStore } from '@/stores/bannerStore';
@@ -8,16 +7,6 @@ import { useAuthStore } from '@/stores/authStore';
 import type { ChatMessage, ConversationReadEvent, MessageDeletedEvent } from '@/types/chat';
 
 const quietly = (promise: Promise<unknown>) => void promise.catch(() => undefined);
-
-async function start(connection: HubConnection, isDisposed: () => boolean) {
-  try {
-    await connection.start();
-  } catch {
-    // Lần start đầu thất bại thì withAutomaticReconnect không áp dụng → tự thử lại, trừ khi provider đã bị gỡ
-    if (isDisposed()) return;
-    setTimeout(() => !isDisposed() && connection.state === HubConnectionState.Disconnected && void start(connection, isDisposed), 10_000);
-  }
-}
 
 /**
  * Giữ hai kết nối SignalR của người dùng đang đăng nhập: thông báo (/hubs/notifications) và chat (/hubs/chat).
@@ -42,7 +31,6 @@ export function RealtimeProvider() {
       useBannerStore.getState().show({ title: n.title, body: n.content, href: '/notifications' });
       refreshNotifications();
     });
-    notifications.onreconnected(refreshNotifications);
 
     chat.on('ReceiveMessage', (message: ChatMessage) => {
       const store = useChatStore.getState();
@@ -64,22 +52,15 @@ export function RealtimeProvider() {
     // Nhóm thay đổi (tạo mới, đổi tên, thêm / xóa thành viên, có người rời): nạp lại danh sách phòng
     chat.on('ConversationUpdated', refreshChat);
     chat.on('ConversationRead', (event: ConversationReadEvent) => useChatStore.getState().setUnread(event.conversationId, event.unreadCount));
-    chat.onreconnected(refreshChat);
 
-    let disposed = false;
-    const isDisposed = () => disposed;
     refreshNotifications();
     refreshChat();
-    const startTimer = setTimeout(() => {
-      void start(notifications, isDisposed);
-      void start(chat, isDisposed);
-    }, 50);
+    const stopNotifications = keepConnected(notifications, refreshNotifications);
+    const stopChat = keepConnected(chat, refreshChat);
 
     return () => {
-      disposed = true;
-      clearTimeout(startTimer);
-      void notifications.stop();
-      void chat.stop();
+      stopNotifications();
+      stopChat();
       useNotificationStore.getState().reset();
       useChatStore.getState().reset();
       useBannerStore.getState().hide();
