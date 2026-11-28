@@ -172,6 +172,7 @@ export function StaffingDialog({ open, branchId, shifts, initial, onClose, onCha
               <Grid columns={{ minWidth: 220, max: 2 }} gap={4}>
                 <Selector
                   label="Ca"
+                  hasSearch
                   options={shifts.map((s) => ({ value: String(s.id), label: `${s.name} (${s.shiftCode}) · ${s.startTime}–${s.endTime}` }))}
                   value={shiftId}
                   onChange={(v) => v && setShiftId(v)}

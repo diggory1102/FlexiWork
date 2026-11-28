@@ -167,6 +167,7 @@ export function ShiftFormModal({ open, shift, onClose, onSaved }: Props) {
                   {isCompanyWide ? (
                 <Selector
                   label="Phạm vi áp dụng"
+                  hasSearch
                   options={branchOptions}
                   value={form.branchId == null ? SHARED : String(form.branchId)}
                   onChange={(v) => set('branchId', v === SHARED || !v ? null : Number(v))}

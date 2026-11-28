@@ -148,6 +148,7 @@ export function TaskTemplateFormModal({ open, task, defaultShiftId, onClose, onS
             <GridSpan columns="full">
               <Selector
                 label="Ca làm việc"
+                hasSearch
                 isRequired
                 placeholder="Chọn ca"
                 options={shifts.map((s) => ({
@@ -163,6 +164,7 @@ export function TaskTemplateFormModal({ open, task, defaultShiftId, onClose, onS
             {isAdmin && !lockedBranchId ? (
               <Selector
                 label="Áp dụng cho"
+                hasSearch
                 options={[{ value: ANY, label: 'Mọi chi nhánh' }, ...branches.map((b) => ({ value: String(b.id), label: b.name }))]}
                 value={form.branchId == null ? ANY : String(form.branchId)}
                 onChange={(v) => set('branchId', !v || v === ANY ? null : Number(v))}
@@ -174,6 +176,7 @@ export function TaskTemplateFormModal({ open, task, defaultShiftId, onClose, onS
             )}
             <Selector
               label="Chức vụ"
+              hasSearch
               labelTooltip="Chỉ giao cho nhân viên giữ chức vụ này; để 'Mọi chức vụ' thì giao cho TẤT CẢ nhân viên làm ca đó (mỗi người một bản việc)."
               options={[{ value: ANY, label: 'Mọi chức vụ' }, ...positions.map((p) => ({ value: String(p.id), label: p.title }))]}
               value={form.positionId == null ? ANY : String(form.positionId)}

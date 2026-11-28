@@ -148,6 +148,7 @@ export function ShiftsPage() {
           {isCompanyWide && (
             <Selector
               label="Chi nhánh"
+              hasSearch
               isLabelHidden
               width={220}
               options={branchOptions}

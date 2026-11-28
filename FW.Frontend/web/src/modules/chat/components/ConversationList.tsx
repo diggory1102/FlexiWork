@@ -8,6 +8,7 @@ import { Avatar } from '@/components/ui/Layout';
 import { SearchInput } from '@/components/ui/ListCard';
 import { Spinner } from '@/components/ui/Feedback';
 import { accent } from '@/lib/accent';
+import { matchesSearch } from '@/lib/search';
 import type { Conversation } from '@/types/chat';
 import { shortTime } from '../chatUi';
 
@@ -40,10 +41,7 @@ export function ConversationList({
   onNewGroup: () => void;
 }) {
   const [search, setSearch] = useState('');
-  const filtered = useMemo(() => {
-    const keyword = search.trim().toLowerCase();
-    return keyword ? conversations.filter((c) => c.title.toLowerCase().includes(keyword)) : conversations;
-  }, [conversations, search]);
+  const filtered = useMemo(() => conversations.filter((c) => matchesSearch(search, c.title)), [conversations, search]);
 
   return (
     <VStack className="h-full min-h-0 border-r border-border">

@@ -192,6 +192,7 @@ export function EmployeesPage() {
             {canManage && <BranchSelect width={190} value={query.branchId ?? ''} onChange={(branchId) => setQuery({ branchId })} />}
             <Selector
               label="Phòng ban"
+              hasSearch
               isLabelHidden
               width={190}
               options={[{ value: '', label: 'Tất cả phòng ban' }, ...departments.map((d) => ({ value: String(d.id), label: d.name }))]}

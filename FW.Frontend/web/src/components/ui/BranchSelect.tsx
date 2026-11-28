@@ -35,6 +35,7 @@ export function BranchSelect({
   return (
     <Selector
       label="Chi nhánh"
+      hasSearch
       isLabelHidden
       width={width}
       options={options}

@@ -134,6 +134,7 @@ export function EmployeeFormModal({ user, roleOptions, onClose, onSaved }: Props
             />
             <Selector
               label="Phòng ban"
+              hasSearch
               hasClear
               placeholder="Chưa chọn"
               options={departments.map((d) => ({ value: String(d.id), label: d.name }))}
@@ -142,6 +143,7 @@ export function EmployeeFormModal({ user, roleOptions, onClose, onSaved }: Props
             />
             <Selector
               label="Chức vụ"
+              hasSearch
               hasClear
               placeholder="Chưa chọn"
               options={positions.map((p) => ({ value: String(p.id), label: p.title }))}

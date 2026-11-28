@@ -169,6 +169,7 @@ export function SchedulesPage() {
             {isCompanyWide && (
               <Selector
                 label="Chi nhánh"
+                hasSearch
                 isLabelHidden
                 width={260}
                 options={branchOptions}

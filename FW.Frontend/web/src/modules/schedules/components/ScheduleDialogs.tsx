@@ -203,6 +203,7 @@ export function QuickScheduleModal({ open, branchId, days, today, employees, shi
         />
         <Selector
           label="Ca làm việc"
+          hasSearch
           options={shifts.map((s) => ({ value: String(s.id), label: `${s.name} — ${shiftLabel(s)}` }))}
           value={shiftId}
           onChange={(v) => setShiftId(v ?? '')}

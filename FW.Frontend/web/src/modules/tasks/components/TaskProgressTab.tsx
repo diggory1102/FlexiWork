@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button } from '@astryxdesign/core/Button';
 import { Card } from '@astryxdesign/core/Card';
 import { DateInput } from '@astryxdesign/core/DateInput';
@@ -10,7 +10,7 @@ import { Text } from '@astryxdesign/core/Text';
 import { RefreshCw } from 'lucide-react';
 import { Toolbar } from '@/components/ui/Layout';
 import { EmployeeCell } from '@/components/ui/EmployeeCell';
-import { ListCard } from '@/components/ui/ListCard';
+import { ListCard, SearchInput } from '@/components/ui/ListCard';
 import { BranchSelect } from '@/components/ui/BranchSelect';
 import { Badge } from '@/components/ui/Feedback';
 import { DataTable, type Column } from '@/components/ui/DataTable';
@@ -19,6 +19,7 @@ import { getErrorMessage } from '@/services/apiClient';
 import { useAuthStore } from '@/stores/authStore';
 import { toast } from '@/stores/toastStore';
 import { todayIso } from '@/lib/format';
+import { matchesSearch } from '@/lib/search';
 import { scheduleStatusLabels } from '@/modules/schedules/scheduleUi';
 import { RoleGroups } from '@/types/auth';
 import type { ScheduleStatus } from '@/types/scheduling';
@@ -132,6 +133,9 @@ export function TaskProgressTab() {
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<ScheduleProgress | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [search, setSearch] = useState('');
+  // Chỉ lọc bảng; các ô số liệu phía trên vẫn tính trên mọi ca trong ngày
+  const rows = useMemo(() => (data?.schedules ?? []).filter((r) => matchesSearch(search, r.fullName, r.employeeCode)), [data, search]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -250,6 +254,7 @@ export function TaskProgressTab() {
 
         <ListCard>
           <Toolbar>
+            <SearchInput placeholder="Tìm theo tên hoặc mã nhân viên…" value={search} onChange={setSearch} width={270} />
             <DateInput label="Ngày" isLabelHidden width={190} format="date" value={date} onChange={(v) => setDate(v ?? todayIso())} />
             {isCompanyWide && (
               <BranchSelect width={220} value={branchId} onChange={setBranchId} />
@@ -258,10 +263,10 @@ export function TaskProgressTab() {
           </Toolbar>
           <DataTable
             columns={columns}
-            rows={data?.schedules ?? []}
+            rows={rows}
             rowKey={(r) => r.scheduleId}
             loading={loading}
-            emptyText="Không có ca nào được công bố trong ngày này"
+            emptyText={data?.schedules.length ? 'Không tìm thấy nhân viên phù hợp' : 'Không có ca nào được công bố trong ngày này'}
             onRowClick={openRow}
           />
         </ListCard>

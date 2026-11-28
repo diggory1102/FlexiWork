@@ -3,9 +3,11 @@ import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Tex
 import { router, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Card, Notice } from '@/components/ui/Feedback';
+import { TextField } from '@/components/ui/TextField';
 import { useChatStore } from '@/stores/chatStore';
 import { getErrorMessage } from '@/services/apiClient';
 import { formatShortTime } from '@/lib/format';
+import { matchesSearch } from '@/lib/search';
 import { colors, radius } from '@/theme';
 import type { Conversation } from '@/types/chat';
 import { ChatAvatar } from '../components/ChatAvatar';
@@ -16,6 +18,8 @@ export function ConversationsScreen() {
   const loaded = useChatStore((s) => s.loaded);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
+  const visible = conversations.filter((c) => matchesSearch(search, c.title));
 
   const reload = useCallback(async (refresh = false) => {
     if (refresh) setRefreshing(true);
@@ -37,7 +41,8 @@ export function ConversationsScreen() {
 
   return (
     <FlatList
-      data={conversations}
+      data={visible}
+      keyboardShouldPersistTaps="handled"
       keyExtractor={(c) => String(c.id)}
       contentContainerStyle={styles.content}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void reload(true)} />}
@@ -61,12 +66,19 @@ export function ConversationsScreen() {
             <Ionicons name="people-outline" size={20} color={colors.primary} />
             <Text style={styles.actionText}>Tạo nhóm</Text>
           </Pressable>
+          {conversations.length > 0 && (
+            <View style={styles.fullRow}>
+              <TextField icon="search-outline" placeholder="Tìm cuộc trò chuyện" value={search} onChangeText={setSearch} autoCapitalize="none" testID="conversation-search" />
+            </View>
+          )}
           <Notice tone="danger" message={error} style={styles.fullRow} />
         </View>
       }
       ListEmptyComponent={
         !loaded ? (
           <ActivityIndicator color={colors.primary} style={styles.loading} />
+        ) : conversations.length > 0 ? (
+          <Text style={styles.emptyText}>Không tìm thấy cuộc trò chuyện nào.</Text>
         ) : (
           <Card style={styles.empty}>
             <Ionicons name="chatbubbles-outline" size={28} color={colors.muted} />

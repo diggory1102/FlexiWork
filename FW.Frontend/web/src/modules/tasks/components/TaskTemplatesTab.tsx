@@ -136,6 +136,7 @@ export function TaskTemplatesTab() {
         <Toolbar>
           <Selector
             label="Ca"
+            hasSearch
             isLabelHidden
             width={280}
             options={[
@@ -148,6 +149,7 @@ export function TaskTemplatesTab() {
           {isCompanyWide && (
             <Selector
               label="Chi nhánh"
+              hasSearch
               isLabelHidden
               width={220}
               options={[{ value: '', label: 'Mọi chi nhánh' }, ...branches.map((b) => ({ value: String(b.id), label: b.name }))]}
