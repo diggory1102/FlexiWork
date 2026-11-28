@@ -84,7 +84,7 @@ Render gói miễn phí chặn cổng SMTP, nên backend gửi email qua HTTP AP
 
    `JwtSettings__Secret` được Render tự sinh ngẫu nhiên; `Redis__ConnectionString` tự lấy từ `flexiwork-cache`.
 4. **Apply** → chờ build Docker (lần đầu ~5–8 phút) → trạng thái **Live**.
-5. Kiểm tra: mở `https://flexiwork-api.onrender.com/api/healthcheck` (thay bằng URL Render cấp) → thấy `"Healthy"`. Swagger: `https://flexiwork-api.onrender.com/`.
+5. Kiểm tra: mở `https://flexiwork-api.onrender.com/api/healthcheck` (thay bằng URL Render cấp) → thấy `"Healthy"`. Mở tiếp `.../api/healthcheck/ready` → `"Ready"` nghĩa là CSDL và Redis trả lời được (HTTP 503 kèm `database` / `cache` là thành phần đang lỗi). Swagger tắt trên cloud; khi cần trình bày API: Render → `flexiwork-api` → **Environment** → đổi `Swagger__Enabled` thành `true` → mở `https://flexiwork-api.onrender.com/`, xong thì đổi lại `false`.
 6. Tab **Logs** phải có dòng `Đã tạo tài khoản Quản trị viên đầu tiên: <email>` ở lần khởi động đầu.
 
 > Gói free tự **ngủ sau ~15 phút** không có truy cập; lần truy cập kế tiếp chờ 30–60 giây. Trước buổi demo/bảo vệ hãy mở trước vài phút.
@@ -113,7 +113,7 @@ Render gói free ngủ sau ~15 phút không có truy cập. Một service chạy
 > **Quyết định (19/11/2026):** chưa bật bước này ngay — giữ API thức 24/7 dùng gần hết 750 giờ free của tháng. Bật **sát ngày báo cáo** (hoặc chỉ đánh thức Render bằng cách mở `https://flexiwork-api.onrender.com/api/healthcheck` khoảng 5 phút trước buổi demo; lần gọi đầu sau khi ngủ mất ~50 giây), rồi **Pause** sau khi xong.
 
 1. Đăng ký <https://uptimerobot.com> (gói Free).
-2. **New Monitor** → Type **HTTP(s)** → URL `https://flexiwork-api.onrender.com/api/healthcheck` → Interval **5 minutes** → **Create**.
+2. **New Monitor** → Type **HTTP(s)** → URL `https://flexiwork-api.onrender.com/api/healthcheck/ready` → Interval **5 minutes** → **Create**. Đường dẫn `/ready` giữ API thức và báo cả khi CSDL hoặc Redis hỏng; Render vẫn dùng `/api/healthcheck` (chỉ kiểm tra tiến trình) để một lỗi CSDL không làm API bị khởi động lại liên tục.
 3. Nếu Render báo sắp hết giờ free trong tháng (Billing → Usage): tạm **Pause** monitor; API vẫn chạy, chỉ quay lại cơ chế ngủ.
 
 ## Bước 7 — Nhận diện khuôn mặt (Task 2.4) — không cần cấu hình thêm
@@ -202,7 +202,7 @@ Lưu ý: mọi thay đổi mã của app (kể cả JS) đều cần build APK m
 ```powershell
 powershell -File FW.Backend\scripts\smoke-prod.ps1
 ```
-Script chỉ ĐỌC (không đăng nhập, không ghi dữ liệu): API còn sống ở chế độ Production, CORS chỉ nhận đúng domain Web, Swagger đã tắt, API và hai hub SignalR đòi đăng nhập, Web mở được cả đường dẫn con. Có thể truyền `-Api` / `-Web` nếu domain khác. Gặp `[LỖI]` thì dòng đó nói biến môi trường nào cần xem.
+Script chỉ ĐỌC (không đăng nhập, không ghi dữ liệu): API còn sống ở chế độ Production, CSDL và Redis trả lời, CORS chỉ nhận đúng domain Web, Swagger đã tắt, API và hai hub SignalR đòi đăng nhập, Web mở được cả đường dẫn con. Có thể truyền `-Api` / `-Web` nếu domain khác. Gặp `[LỖI]` thì dòng đó nói biến môi trường nào cần xem.
 
 Sau mỗi lần push có migration mới, kiểm tra thủ công thêm: đăng nhập Web bằng tài khoản Admin, mở trang dùng cột / bảng mới (Khung ca, Xếp lịch…); lỗi 500 gần như luôn do **chưa chạy migration trên TiDB** hoặc câu SQL dùng cú pháp TiDB không hỗ trợ (đọc dòng `MySqlException` trong Render → Logs).
 
@@ -246,7 +246,7 @@ cd FW.Backend\FW.Infrastructure\Database\migrations
 | Triệu chứng | Nguyên nhân thường gặp |
 |---|---|
 | Web báo "Không thể kết nối tới máy chủ" | Backend đang ngủ (chờ 1 phút) hoặc sai `VITE_API_BASE_URL` (phải kết thúc bằng `/api`) |
-| Trình duyệt báo lỗi CORS | `Cors__AllowedOrigins__0` chưa đúng domain Vercel (không có `/` ở cuối) |
+| Trình duyệt báo lỗi CORS | `Cors__AllowedOrigins__0` chưa đúng domain Vercel (không có `/` ở cuối). Để trống thì API không cho domain nào gọi từ trình duyệt và ghi cảnh báo trong Render → Logs |
 | Render Logs: `Chưa cấu hình gửi email` | Thiếu `Brevo__ApiKey` |
 | Render Logs: lỗi kết nối MySQL | Thiếu `SslMode=Required`, sai cổng (TiDB là `4000`), hoặc username thiếu phần tiền tố `xxxxxxxx.root` |
 | Không tạo được Admin đầu tiên | Mật khẩu Bootstrap không đạt quy tắc, hoặc chưa chạy `flexiwork_seed_production.sql` (thiếu bảng vai trò) |

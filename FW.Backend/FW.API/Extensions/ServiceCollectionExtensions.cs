@@ -176,16 +176,22 @@ public static class ServiceCollectionExtensions
         return response.WriteAsJsonAsync(ApiResponse.FailureResult(message), ApiJson.Options);
     }
 
-    /// <summary>
-    /// CORS: nếu khai báo "Cors:AllowedOrigins" thì chỉ cho phép các origin đó (kèm credentials cho SignalR),
-    /// ngược lại cho phép mọi origin (chỉ nên dùng khi phát triển).
-    /// </summary>
     /// <summary>Header phản hồi mà trình duyệt được phép đọc khi gọi chéo origin — cần để web lấy tên tệp Excel tải về.</summary>
     private static readonly string[] ExposedHeaders = { "Content-Disposition" };
 
-    public static IServiceCollection AddCorsPolicy(this IServiceCollection services, IConfiguration configuration)
+    /// <summary>Các origin khai báo ở "Cors:AllowedOrigins" (bỏ mục để trống).</summary>
+    public static string[] GetCorsOrigins(IConfiguration configuration) =>
+        (configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? Array.Empty<string>())
+            .Where(origin => !string.IsNullOrWhiteSpace(origin))
+            .ToArray();
+
+    /// <summary>
+    /// CORS: có khai báo origin thì chỉ cho phép các origin đó (kèm credentials cho SignalR). Chưa khai báo thì
+    /// môi trường phát triển cho phép mọi origin, còn môi trường khác không cho phép origin nào.
+    /// </summary>
+    public static IServiceCollection AddCorsPolicy(this IServiceCollection services, IConfiguration configuration, bool isDevelopment)
     {
-        var origins = configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? Array.Empty<string>();
+        var origins = GetCorsOrigins(configuration);
 
         services.AddCors(options =>
         {
@@ -195,7 +201,7 @@ public static class ServiceCollectionExtensions
                 {
                     policy.WithOrigins(origins).AllowAnyHeader().AllowAnyMethod().AllowCredentials().WithExposedHeaders(ExposedHeaders);
                 }
-                else
+                else if (isDevelopment)
                 {
                     policy.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod().WithExposedHeaders(ExposedHeaders);
                 }

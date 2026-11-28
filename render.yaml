@@ -58,9 +58,10 @@ services:
         sync: false
       - key: Bootstrap__AdminPassword
         sync: false
-      # Bật Swagger để demo API (tắt bằng false khi không cần)
+      # Swagger tắt trên cloud. Cần trình bày API thì đổi thành "true" trên Render Dashboard rồi đổi lại sau khi xong
+      # (lần đồng bộ Blueprint kế tiếp cũng đặt lại theo giá trị ở đây)
       - key: Swagger__Enabled
-        value: "true"
+        value: "false"
 
   - type: keyvalue
     name: flexiwork-cache

@@ -46,7 +46,7 @@ builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
 builder.Services.AddJwtAuthentication(builder.Configuration);
 
 // 5. CORS & Swagger
-builder.Services.AddCorsPolicy(builder.Configuration);
+builder.Services.AddCorsPolicy(builder.Configuration, builder.Environment.IsDevelopment());
 builder.Services.AddSwaggerDocumentation();
 
 // 6. SignalR: NotificationHub (thông báo tức thì) và ChatHub (chat nội bộ)
@@ -56,6 +56,12 @@ builder.Services.AddSingleton<INotificationPublisher, SignalRNotificationPublish
 builder.Services.AddSingleton<IChatPublisher, SignalRChatPublisher>();
 
 var app = builder.Build();
+
+if (!app.Environment.IsDevelopment() && ServiceCollectionExtensions.GetCorsOrigins(app.Configuration).Length == 0)
+{
+    app.Logger.LogWarning(
+        "Chưa khai báo Cors:AllowedOrigins (biến Cors__AllowedOrigins__0) nên trình duyệt ở domain khác không gọi được API.");
+}
 
 app.UseForwardedHeaders();
 

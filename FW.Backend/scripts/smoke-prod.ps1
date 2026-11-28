@@ -3,7 +3,8 @@
   Kiểm tra nhanh hệ thống FlexiWork đã triển khai (Task 6.3). Chỉ ĐỌC: không đăng nhập, không ghi dữ liệu, không cần mật khẩu.
 
 .DESCRIPTION
-  Kiểm tra: API còn sống ở chế độ Production; CORS chỉ nhận đúng domain Web; Swagger đã tắt; API và các hub SignalR đòi đăng nhập; Web trả về trang.
+  Kiểm tra: API còn sống ở chế độ Production; CSDL và Redis trả lời; CORS chỉ nhận đúng domain Web; Swagger đã tắt;
+  API và các hub SignalR đòi đăng nhập; Web trả về trang.
   Render gói free ngủ sau ~15 phút nên lần gọi đầu có thể mất ~50 giây.
 
 .EXAMPLE
@@ -43,14 +44,20 @@ $health = Invoke-Raw 'GET' "$Api/api/healthcheck"
 Check 'API còn sống (HTTP 200)' ($health.Status -eq 200) "HTTP $($health.Status) — Render có thể đang khởi động, thử lại sau 1 phút"
 Check 'Chạy ở chế độ Production' ($health.Body -match '"environment":"Production"') 'biến ASPNETCORE_ENVIRONMENT trên Render chưa là Production'
 
+$ready = Invoke-Raw 'GET' "$Api/api/healthcheck/ready"
+Check 'CSDL và Redis sẵn sàng' ($ready.Status -eq 200) "HTTP $($ready.Status) — 503: xem Render → Logs để biết CSDL hay Redis không trả lời"
+
 $cors = Invoke-Raw 'OPTIONS' "$Api/api/auth/login" @{ Origin = $Web; 'Access-Control-Request-Method' = 'POST'; 'Access-Control-Request-Headers' = 'content-type,authorization' }
 Check 'CORS cho phép domain Web' ($cors.Headers['Access-Control-Allow-Origin'] -eq $Web) "Cors__AllowedOrigins__0 trên Render phải đúng $Web (không có dấu / cuối)"
 
 $evil = Invoke-Raw 'OPTIONS' "$Api/api/auth/login" @{ Origin = 'https://evil.example'; 'Access-Control-Request-Method' = 'POST' }
 Check 'CORS từ chối domain lạ' (-not $evil.Headers['Access-Control-Allow-Origin']) 'API cho phép mọi domain — kiểm tra Cors__AllowedOrigins'
 
-$swagger = Invoke-Raw 'GET' "$Api/swagger/index.html"
-Check 'Swagger đã tắt' ($swagger.Status -eq 404) "HTTP $($swagger.Status) — đặt Swagger__Enabled = false trên Render"
+# Khi bật, giao diện Swagger nằm ở URL gốc (/index.html) và mô tả API ở /swagger/v1/swagger.json
+foreach ($path in '/index.html', '/swagger/v1/swagger.json') {
+    $swagger = Invoke-Raw 'GET' "$Api$path"
+    Check "Swagger đã tắt ($path)" ($swagger.Status -eq 404) "HTTP $($swagger.Status) — đặt Swagger__Enabled = false trên Render"
+}
 
 $users = Invoke-Raw 'GET' "$Api/api/users"
 Check 'API đòi đăng nhập (401)' ($users.Status -eq 401) "HTTP $($users.Status)"
