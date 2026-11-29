@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Badge, Card, Notice } from '@/components/ui/Feedback';
 import { Button } from '@/components/ui/Button';
@@ -76,6 +77,13 @@ export function MyScheduleScreen() {
         </Pressable>
       </View>
 
+      <Button
+        title="Đăng ký lịch rảnh"
+        variant="secondary"
+        icon={<Ionicons name="calendar-number-outline" size={18} color={colors.primary} />}
+        onPress={() => router.push('/availability')}
+      />
+
       {vm.loading ? (
         <ActivityIndicator color={colors.primary} style={styles.loading} />
       ) : vm.error ? (
@@ -120,6 +128,7 @@ function DayCard({ day, label, isToday, isPast, items }: { day: string; label: s
                 <Text style={[styles.shiftTime, cancelled && styles.cancelledText]}>
                   {shiftHours(s)} · {s.shiftCode}
                 </Text>
+                {!cancelled && s.positionTitle && <Text style={styles.shiftTime}>Vị trí: {s.positionTitle}</Text>}
               </View>
               {badge && <Badge label={badge.label} tone={badge.tone} />}
             </View>

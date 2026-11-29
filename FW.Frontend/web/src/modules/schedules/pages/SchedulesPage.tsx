@@ -4,15 +4,16 @@ import { ButtonGroup } from '@astryxdesign/core/ButtonGroup';
 import { Icon } from '@astryxdesign/core/Icon';
 import { IconButton } from '@astryxdesign/core/IconButton';
 import { Selector } from '@astryxdesign/core/Selector';
-import { HStack } from '@astryxdesign/core/Stack';
+import { HStack, VStack } from '@astryxdesign/core/Stack';
+import { Switch } from '@astryxdesign/core/Switch';
 import { Text } from '@astryxdesign/core/Text';
 import { Token } from '@astryxdesign/core/Token';
-import { CalendarCheck, ChevronLeft, ChevronRight, Copy, Eraser, Users, Zap } from 'lucide-react';
+import { CalendarCheck, ChevronLeft, ChevronRight, Copy, Eraser, UserCog, Users, UsersRound, Zap } from 'lucide-react';
 import { PageFrame } from '@/layouts/PageFrame';
 import { EmptyState, ErrorList, Spinner, type ErrorDetail } from '@/components/ui/Feedback';
 import { ConfirmDialog } from '@/components/ui/Modal';
 import { SearchInput } from '@/components/ui/ListCard';
-import { scheduleApi, shiftApi, staffingApi } from '@/services/schedulingApi';
+import { availabilityApi, scheduleApi, shiftApi, staffingApi, staffPositionApi } from '@/services/schedulingApi';
 import { userApi } from '@/services/userApi';
 import { getErrorDetail, getErrorMessage } from '@/services/apiClient';
 import { useAuthStore } from '@/stores/authStore';
@@ -22,10 +23,13 @@ import { formatDate, todayIso } from '@/lib/format';
 import { addDays, startOfWeek, weekDays } from '@/lib/dates';
 import { matchesSearch } from '@/lib/search';
 import { RoleGroups } from '@/types/auth';
-import type { EffectiveStaffing, Schedule, Shift } from '@/types/scheduling';
+import type { BranchAvailability, EffectiveStaffing, Schedule, Shift, StaffPosition } from '@/types/scheduling';
 import { ScheduleGrid, type GridEmployee } from '../components/ScheduleGrid';
 import { AddShiftModal, QuickScheduleModal, ScheduleDetailModal } from '../components/ScheduleDialogs';
 import { StaffingDialog } from '../components/StaffingDialog';
+import { PositionRequirementDialog } from '../components/PositionRequirementDialog';
+import { SecondaryPositionDialog } from '../components/SecondaryPositionDialog';
+import { AvailabilitySummary } from '../components/AvailabilitySummary';
 import { legend } from '../scheduleUi';
 
 type Confirm = 'publish' | 'copy' | 'clear' | null;
@@ -50,6 +54,11 @@ export function SchedulesPage() {
   const [shifts, setShifts] = useState<Shift[]>([]);
   const [staffing, setStaffing] = useState<EffectiveStaffing[]>([]);
   const [staffingTarget, setStaffingTarget] = useState<{ open: boolean; shiftId?: number; date?: string }>({ open: false });
+  const [availability, setAvailability] = useState<BranchAvailability | null>(null);
+  const [staffPositions, setStaffPositions] = useState<StaffPosition[]>([]);
+  const [showAvailability, setShowAvailability] = useState(true);
+  const [positionDialog, setPositionDialog] = useState(false);
+  const [secondaryDialog, setSecondaryDialog] = useState(false);
   const [loading, setLoading] = useState(false);
   const [report, setReport] = useState<ErrorDetail | null>(null);
 
@@ -62,6 +71,13 @@ export function SchedulesPage() {
   // Lưới có thể rất dài: để ô nhập phản hồi ngay, lọc lại lưới sau
   const query = useDeferredValue(search);
   const visibleEmployees = useMemo(() => employees.filter((e) => matchesSearch(query, e.fullName, e.employeeCode)), [employees, query]);
+  const positionsByUser = useMemo(() => new Map(staffPositions.map((s) => [s.userId, s])), [staffPositions]);
+  // Trong lúc nạp tuần / chi nhánh khác thì không dùng dữ liệu của lần trước
+  const weekAvailability = availability?.weekStart === weekStart && availability.branchId === branchId ? availability : null;
+  const availabilityByUser = useMemo(
+    () => (weekAvailability ? new Map(weekAvailability.employees.map((e) => [e.userId, e])) : null),
+    [weekAvailability],
+  );
 
   useEffect(() => void loadLookups().catch(() => undefined), [loadLookups]);
 
@@ -79,12 +95,16 @@ export function SchedulesPage() {
     if (branchId == null) return;
     setLoading(true);
     try {
-      const [scheduleRes, users, shiftRes, staffingRes] = await Promise.all([
+      const [scheduleRes, users, shiftRes, staffingRes, availabilityRes, positionRes] = await Promise.all([
         scheduleApi.branch(range),
         userApi.listAll({ branchId, status: 'active' }),
         shiftApi.available(branchId),
         staffingApi.effective(range),
+        availabilityApi.branch(branchId, range.fromDate),
+        staffPositionApi.list(branchId),
       ]);
+      setAvailability(availabilityRes.data);
+      setStaffPositions(positionRes.data);
       setSchedules(scheduleRes.data);
       setShifts(shiftRes.data);
       setStaffing(staffingRes.data);
@@ -203,15 +223,20 @@ export function SchedulesPage() {
               <Button label="Sao chép tuần trước" variant="ghost" size="sm" icon={<Icon icon={Copy} />} onClick={() => setConfirm('copy')} isDisabled={!branchId || isPastWeek} />
               <Button label="Xóa nháp" variant="ghost" size="sm" icon={<Icon icon={Eraser} />} onClick={() => setConfirm('clear')} isDisabled={drafts === 0} />
               <Button label="Định biên ca" variant="ghost" size="sm" icon={<Icon icon={Users} />} onClick={() => setStaffingTarget({ open: true })} isDisabled={!branchId} />
+              <Button label="Định biên vị trí" variant="ghost" size="sm" icon={<Icon icon={UsersRound} />} onClick={() => setPositionDialog(true)} isDisabled={!branchId} />
+              <Button label="Kiêm nhiệm" variant="ghost" size="sm" icon={<Icon icon={UserCog} />} onClick={() => setSecondaryDialog(true)} isDisabled={!branchId} />
               <Text type="supporting">
                 {schedules.length === 0 ? 'Tuần này chưa có ca nào.' : `${published} ca đã công bố · ${drafts} ca nháp${cancelled > 0 ? ` · ${cancelled} ca đã hủy` : ''}`}
                 {query.trim() ? ` · Hiện ${visibleEmployees.length}/${employees.length} nhân viên` : ''}
               </Text>
             </HStack>
-            <HStack gap={1} wrap="wrap">
-              {legend.map((l) => (
-                <Token key={l.label} size="sm" color={l.color} label={l.label} />
-              ))}
+            <HStack gap={4} wrap="wrap" vAlign="center">
+              <HStack gap={1} wrap="wrap">
+                {legend.map((l) => (
+                  <Token key={l.label} size="sm" color={l.color} label={l.label} />
+                ))}
+              </HStack>
+              <Switch size="sm" label="Hiện lịch rảnh" value={showAvailability} onChange={(checked) => setShowAvailability(checked)} />
             </HStack>
           </HStack>
         }
@@ -221,6 +246,11 @@ export function SchedulesPage() {
           <HStack padding={3}>
             <ErrorList error={report} status="warning" />
           </HStack>
+        )}
+        {showAvailability && weekAvailability && weekAvailability.employees.length > 0 && !isPastWeek && (
+          <VStack padding={3}>
+            <AvailabilitySummary availability={weekAvailability} />
+          </VStack>
         )}
 
         {branchId == null ? (
@@ -234,7 +264,7 @@ export function SchedulesPage() {
         ) : visibleEmployees.length === 0 ? (
           <EmptyState title="Không tìm thấy nhân viên" description={`Không có nhân viên nào khớp "${query.trim()}". Thử tên hoặc mã khác.`} />
         ) : (
-          <ScheduleGrid days={days} today={today} employees={visibleEmployees} schedules={schedules} shifts={shifts} staffing={staffing} onStaffing={(shift, day) => setStaffingTarget({ open: true, shiftId: shift.id, date: day })} onAdd={(employee, day) => setAddTarget({ employee, day })} onOpen={setDetail} />
+          <ScheduleGrid days={days} today={today} employees={visibleEmployees} schedules={schedules} shifts={shifts} staffing={staffing} staffPositions={positionsByUser} availability={showAvailability ? availabilityByUser : null} onStaffing={(shift, day) => setStaffingTarget({ open: true, shiftId: shift.id, date: day })} onAdd={(employee, day) => setAddTarget({ employee, day })} onOpen={setDetail} />
         )}
         </div>
       </PageFrame>
@@ -244,6 +274,8 @@ export function SchedulesPage() {
         branchId={branchId ?? undefined}
         shifts={shifts}
         existing={addTarget ? schedules.filter((s) => s.userId === addTarget.employee.id && s.workDate === addTarget.day) : []}
+        staff={addTarget ? positionsByUser.get(addTarget.employee.id) : undefined}
+        availability={addTarget ? availabilityByUser?.get(addTarget.employee.id) : undefined}
         onClose={() => setAddTarget(null)}
         onSaved={() => void load()}
       />
@@ -265,7 +297,21 @@ export function SchedulesPage() {
         onClose={() => setStaffingTarget({ open: false })}
         onChanged={() => void load()}
       />
-      <ScheduleDetailModal schedule={detail} today={today} onClose={() => setDetail(null)} onChanged={() => void load()} />
+      <PositionRequirementDialog
+        open={positionDialog}
+        branchId={branchId ?? undefined}
+        shifts={shifts}
+        onClose={() => setPositionDialog(false)}
+        onChanged={() => void load()}
+      />
+      <SecondaryPositionDialog open={secondaryDialog} staff={staffPositions} onClose={() => setSecondaryDialog(false)} onChanged={() => void load()} />
+      <ScheduleDetailModal
+        schedule={detail}
+        today={today}
+        staff={detail ? positionsByUser.get(detail.userId) : undefined}
+        onClose={() => setDetail(null)}
+        onChanged={() => void load()}
+      />
       {confirm && (
         <ConfirmDialog
           open

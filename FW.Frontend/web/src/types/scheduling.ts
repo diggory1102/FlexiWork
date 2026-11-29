@@ -101,7 +101,14 @@ export interface StaffingRuleRequest {
   note: string | null;
 }
 
-/** Khớp EffectiveStaffingDto: định biên hiệu lực của một ca trong một ngày (chỉ các ô có giới hạn). */
+/** Số người cần cho một chức vụ. */
+export interface PositionHeadcount {
+  positionId: number;
+  positionTitle: string;
+  headcount: number;
+}
+
+/** Khớp EffectiveStaffingDto: định biên hiệu lực của một ca trong một ngày (chỉ các ô có giới hạn hoặc có yêu cầu theo vị trí). */
 export interface EffectiveStaffing {
   shiftId: number;
   date: string;
@@ -109,6 +116,8 @@ export interface EffectiveStaffing {
   maxStaff: number | null;
   source: StaffingSource;
   note: string | null;
+  /** Yêu cầu theo vị trí của ô này; rỗng = không yêu cầu. minStaff đã tính cả tổng các vị trí. */
+  positions: PositionHeadcount[];
 }
 
 // ---------------------------------------------------------------- Quy tắc chấm công
@@ -155,6 +164,9 @@ export interface Schedule {
   status: ScheduleStatus;
   isPublished: boolean;
   publishedAt: string | null;
+  /** Vị trí đứng trong ca (chức vụ chính nếu không ghi riêng); null = người này chưa có chức vụ. */
+  positionId: number | null;
+  positionTitle: string | null;
 }
 
 export interface ScheduleRange {
@@ -167,10 +179,87 @@ export interface ScheduleItem {
   userId: number;
   shiftId: number;
   workDate: string;
+  /** Chỉ ghi khi đứng vị trí kiêm nhiệm; bỏ trống = theo chức vụ chính. */
+  positionId?: number;
 }
 
 export interface ScheduleBatchResult {
   created: number;
   skipped: number;
   skippedReasons: string[];
+}
+
+// ---------------------------------------------------------------- Định biên theo vị trí
+
+export type PositionScope = 'default' | StaffingScope;
+
+/** Khớp PositionRequirementDto: số người theo chức vụ của một ca trong một phạm vi. */
+export interface PositionRequirement {
+  branchId: number;
+  shiftId: number;
+  shiftCode: string;
+  shiftName: string;
+  scope: PositionScope;
+  date: string | null;
+  dayOfWeek: number | null;
+  total: number;
+  positions: PositionHeadcount[];
+}
+
+export interface PositionRequirementKey {
+  branchId?: number;
+  shiftId: number;
+  scope: PositionScope;
+  date?: string;
+  dayOfWeek?: number;
+}
+
+export interface PositionRequirementRequest extends PositionRequirementKey {
+  positions: { positionId: number; headcount: number }[];
+}
+
+// ---------------------------------------------------------------- Chức vụ kiêm nhiệm
+
+export interface PositionRef {
+  id: number;
+  title: string;
+}
+
+/** Khớp StaffPositionDto: chức vụ chính và kiêm nhiệm của một nhân viên. */
+export interface StaffPosition {
+  userId: number;
+  employeeCode: string;
+  fullName: string;
+  employmentType: string;
+  primary: PositionRef | null;
+  secondary: PositionRef[];
+}
+
+// ---------------------------------------------------------------- Lịch rảnh
+
+export interface AvailabilitySlot {
+  date: string;
+  shiftId: number;
+}
+
+export interface EmployeeAvailability {
+  userId: number;
+  employeeCode: string;
+  fullName: string;
+  employmentType: string;
+  /** Đã nộp chưa — nộp mà slots rỗng nghĩa là bận cả tuần. */
+  submitted: boolean;
+  submittedAt: string | null;
+  slots: AvailabilitySlot[];
+}
+
+/** Khớp BranchAvailabilityDto. */
+export interface BranchAvailability {
+  branchId: number;
+  weekStart: string;
+  weekEnd: string;
+  deadline: string;
+  isClosed: boolean;
+  submittedCount: number;
+  employees: EmployeeAvailability[];
 }

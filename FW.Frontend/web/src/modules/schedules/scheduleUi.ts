@@ -1,4 +1,4 @@
-import type { Schedule, ScheduleStatus, Shift } from '@/types/scheduling';
+import type { PositionHeadcount, Schedule, ScheduleStatus, Shift } from '@/types/scheduling';
 
 type TokenColor = 'default' | 'red' | 'orange' | 'yellow' | 'green' | 'teal' | 'cyan' | 'blue' | 'purple' | 'pink' | 'gray';
 
@@ -59,15 +59,38 @@ export function staffingLabel(s: Pick<Shift, 'minStaff' | 'maxStaff'>): string {
 /** Ca có khai báo định biên (tối thiểu hoặc tối đa) không. */
 export const hasStaffing = (s: Pick<Shift, 'minStaff' | 'maxStaff'>) => s.minStaff != null || s.maxStaff != null;
 
-/** Số người đang giữ chỗ của ca trong từng ngày (bỏ ca đã hủy và ca nghỉ phép — giống cách backend đếm): khóa `${shiftId}|${ngày}`. */
+/** Ca còn giữ chỗ (bỏ ca đã hủy và ca nghỉ phép — giống cách backend đếm). */
+export const isStaffed = (s: Schedule) => s.status !== 'cancelled' && s.status !== 'on_leave';
+
+/** Số người đang giữ chỗ của ca trong từng ngày: khóa `${shiftId}|${ngày}`. */
 export function countStaffed(schedules: Schedule[]): Map<string, number> {
   const counts = new Map<string, number>();
   for (const s of schedules) {
-    if (s.status === 'cancelled' || s.status === 'on_leave') continue;
+    if (!isStaffed(s)) continue;
     const key = `${s.shiftId}|${s.workDate}`;
     counts.set(key, (counts.get(key) ?? 0) + 1);
   }
   return counts;
+}
+
+/** Số người đang đứng từng vị trí: khóa `${shiftId}|${ngày}|${positionId}`. */
+export function countByPosition(schedules: Schedule[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const s of schedules) {
+    if (!isStaffed(s) || s.positionId == null) continue;
+    const key = `${s.shiftId}|${s.workDate}|${s.positionId}`;
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return counts;
+}
+
+export interface PositionFill extends PositionHeadcount {
+  filled: number;
+}
+
+/** Yêu cầu theo vị trí của một ô, kèm số người đang đứng mỗi vị trí. */
+export function positionFill(counts: Map<string, number>, shiftId: number, day: string, positions: PositionHeadcount[]): PositionFill[] {
+  return positions.map((p) => ({ ...p, filled: counts.get(`${shiftId}|${day}|${p.positionId}`) ?? 0 }));
 }
 
 export type StaffingState = 'short' | 'ok' | 'full' | 'over';

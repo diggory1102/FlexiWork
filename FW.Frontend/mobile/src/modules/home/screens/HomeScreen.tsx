@@ -20,6 +20,7 @@ type IconName = ComponentProps<typeof Ionicons>['name'];
 
 const shortcuts: { icon: IconName; label: string; href: Href; tint: string }[] = [
   { icon: 'calendar-outline', label: 'Lịch ca', href: '/schedule', tint: hues.blue },
+  { icon: 'calendar-number-outline', label: 'Lịch rảnh', href: '/availability', tint: hues.brown },
   { icon: 'document-text-outline', label: 'Đơn từ', href: '/requests', tint: hues.orange },
   { icon: 'checkbox-outline', label: 'Công việc', href: '/tasks', tint: hues.green },
   { icon: 'time-outline', label: 'Bảng công', href: '/timesheet', tint: hues.teal },

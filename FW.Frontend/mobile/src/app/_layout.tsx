@@ -52,6 +52,7 @@ export default function RootLayout() {
         <Stack.Protected guard={signedIn && !mustChangePassword}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="tasks" options={{ title: 'Công việc trong ca' }} />
+          <Stack.Screen name="availability" options={{ title: 'Lịch rảnh' }} />
           <Stack.Screen name="request-new" options={{ title: 'Tạo đơn' }} />
           <Stack.Screen name="request/[id]" options={{ title: 'Chi tiết đơn' }} />
           <Stack.Screen name="chat" options={{ headerShown: false }} />

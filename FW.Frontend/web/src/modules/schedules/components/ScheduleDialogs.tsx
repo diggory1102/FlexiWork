@@ -16,7 +16,7 @@ import { toast } from '@/stores/toastStore';
 import { formatDate } from '@/lib/format';
 import { formatDayMonth, formatMinutes, weekdayLabels } from '@/lib/dates';
 import { matchesSearch } from '@/lib/search';
-import type { Schedule, ScheduleItem, Shift } from '@/types/scheduling';
+import type { EmployeeAvailability, Schedule, ScheduleItem, Shift, StaffPosition } from '@/types/scheduling';
 import { scheduleColor, scheduleStateLabel, shiftLabel } from '../scheduleUi';
 import type { GridEmployee } from './ScheduleGrid';
 
@@ -44,6 +44,12 @@ function useCreateSchedules(branchId: number | undefined, onSaved: () => void, o
   return { saving, error, setError, submit };
 }
 
+/** Giá trị rỗng = theo chức vụ chính (không ghi vị trí riêng lên ca). */
+const positionOptions = (staff: StaffPosition) => [
+  { value: '', label: staff.primary ? `${staff.primary.title} (chức vụ chính)` : 'Không ghi vị trí' },
+  ...staff.secondary.map((p) => ({ value: String(p.id), label: `${p.title} (kiêm nhiệm)` })),
+];
+
 // =============================================================================
 // Xếp ca cho một nhân viên trong một ngày (bấm "+" trên ô lưới)
 // =============================================================================
@@ -53,21 +59,31 @@ interface AddShiftProps {
   branchId: number | undefined;
   shifts: Shift[];
   existing: Schedule[];
+  /** Chức vụ của người được xếp; có kiêm nhiệm thì chọn được vị trí. */
+  staff?: StaffPosition;
+  /** Lịch rảnh tuần đang xem của người được xếp. */
+  availability?: EmployeeAvailability;
   onClose: () => void;
   onSaved: () => void;
 }
 
-export function AddShiftModal({ target, branchId, shifts, existing, onClose, onSaved }: AddShiftProps) {
+export function AddShiftModal({ target, branchId, shifts, existing, staff, availability, onClose, onSaved }: AddShiftProps) {
   const [selected, setSelected] = useState<string[]>([]);
+  const [position, setPosition] = useState('');
   const { saving, error, setError, submit } = useCreateSchedules(branchId, onSaved, onClose);
 
   useEffect(() => {
     setSelected([]);
+    setPosition('');
     setError(null);
   }, [target, setError]);
 
   if (!target) return null;
   const { employee, day } = target;
+  const freeNote = (shiftId: number) => {
+    if (!availability?.submitted) return '';
+    return availability.slots.some((s) => s.date === day && s.shiftId === shiftId) ? ' · đã đăng ký rảnh' : ' · không đăng ký rảnh';
+  };
 
   return (
     <Modal
@@ -82,7 +98,16 @@ export function AddShiftModal({ target, branchId, shifts, existing, onClose, onS
             label={selected.length > 1 ? `Xếp ${selected.length} ca` : 'Xếp ca'}
             variant="primary"
             isLoading={saving}
-            onClick={() => submit(selected.map((id) => ({ userId: employee.id, shiftId: Number(id), workDate: day })))}
+            onClick={() =>
+              submit(
+                selected.map((id) => ({
+                  userId: employee.id,
+                  shiftId: Number(id),
+                  workDate: day,
+                  positionId: position ? Number(position) : undefined,
+                })),
+              )
+            }
           />
         </>
       }
@@ -99,6 +124,10 @@ export function AddShiftModal({ target, branchId, shifts, existing, onClose, onS
             </HStack>
           </VStack>
         )}
+        {availability && !availability.submitted && <Notice status="info" title="Nhân viên chưa đăng ký lịch rảnh tuần này" />}
+        {staff && staff.secondary.length > 0 && (
+          <Selector label="Vị trí trong ca" options={positionOptions(staff)} value={position} onChange={(v) => setPosition(v ?? '')} />
+        )}
         {shifts.length === 0 ? (
           <Notice status="warning" title="Chi nhánh chưa có ca nào để xếp" description="Vào trang Khung ca làm việc để tạo ca." />
         ) : (
@@ -109,7 +138,7 @@ export function AddShiftModal({ target, branchId, shifts, existing, onClose, onS
                   key={s.id}
                   value={String(s.id)}
                   label={`${s.name} (${s.shiftCode})`}
-                  description={`${s.startTime} – ${s.endTime}${s.isCrossDay ? ' hôm sau' : ''} · làm ${formatMinutes(s.workingMinutes)}`}
+                  description={`${s.startTime} – ${s.endTime}${s.isCrossDay ? ' hôm sau' : ''} · làm ${formatMinutes(s.workingMinutes)}${freeNote(s.id)}`}
                 />
               ))}
             </CheckboxList>
@@ -232,19 +261,41 @@ export function QuickScheduleModal({ open, branchId, days, today, employees, shi
 interface DetailProps {
   schedule: Schedule | null;
   today: string;
+  staff?: StaffPosition;
   onClose: () => void;
   onChanged: () => void;
 }
 
-export function ScheduleDetailModal({ schedule, today, onClose, onChanged }: DetailProps) {
+export function ScheduleDetailModal({ schedule, today, staff, onClose, onChanged }: DetailProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ErrorDetail | null>(null);
+  const [position, setPosition] = useState('');
+  // Vị trí đang lưu trên ca, quy về cùng giá trị với ô chọn
+  const current = schedule?.positionId == null || schedule.positionId === staff?.primary?.id ? '' : String(schedule.positionId);
 
   useEffect(() => setError(null), [schedule]);
+  useEffect(() => setPosition(current), [schedule, current]);
   if (!schedule) return null;
 
   const canDelete = !schedule.isPublished;
   const canCancel = schedule.isPublished && schedule.status === 'scheduled' && schedule.workDate >= today;
+  const canChangePosition =
+    !!staff && (staff.secondary.length > 0 || current !== '') && schedule.status === 'scheduled' && schedule.workDate >= today;
+
+  const savePosition = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const { message } = await scheduleApi.setPosition(schedule.id, position ? Number(position) : null);
+      toast.success(message);
+      onChanged();
+      onClose();
+    } catch (err) {
+      setError(getErrorDetail(err));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const remove = async () => {
     setBusy(true);
@@ -267,6 +318,7 @@ export function ScheduleDetailModal({ schedule, today, onClose, onChanged }: Det
     ['Ca', `${schedule.shiftName} (${schedule.shiftCode})`],
     ['Giờ', `${schedule.startTime} – ${schedule.endTime}${schedule.isCrossDay ? ' sáng hôm sau' : ''}`],
     ['Trạng thái', scheduleStateLabel(schedule)],
+    ['Vị trí', schedule.positionTitle ?? 'Chưa có chức vụ'],
   ];
 
   return (
@@ -280,6 +332,7 @@ export function ScheduleDetailModal({ schedule, today, onClose, onChanged }: Det
           <Button label="Đóng" variant="secondary" onClick={onClose} />
           {canDelete && <Button label="Xóa ca nháp" variant="destructive" isLoading={busy} onClick={remove} />}
           {canCancel && <Button label="Hủy ca" variant="destructive" isLoading={busy} onClick={remove} />}
+          {canChangePosition && position !== current && <Button label="Lưu vị trí" variant="primary" isLoading={busy} onClick={savePosition} />}
         </>
       }
     >
@@ -292,6 +345,20 @@ export function ScheduleDetailModal({ schedule, today, onClose, onChanged }: Det
             </MetadataListItem>
           ))}
         </MetadataList>
+        {canChangePosition && (
+          <Selector
+            label="Đổi vị trí trong ca"
+            options={[
+              ...positionOptions(staff),
+              // Vị trí đã ghi trước đây nhưng người này không còn kiêm nhiệm: vẫn hiện để biết đang là gì
+              ...(current && !staff.secondary.some((p) => String(p.id) === current)
+                ? [{ value: current, label: schedule.positionTitle ?? 'Vị trí cũ', disabled: true }]
+                : []),
+            ]}
+            value={position}
+            onChange={(v) => setPosition(v ?? '')}
+          />
+        )}
         {canCancel && (
           <Text type="supporting" as="p">
             Ca đã công bố: hủy ca sẽ giữ lại bản ghi (hiện "đã hủy") để nhân viên biết và để đối soát công.

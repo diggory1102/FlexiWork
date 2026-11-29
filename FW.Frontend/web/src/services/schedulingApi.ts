@@ -3,7 +3,11 @@ import type { PaginatedResult } from '@/types/api';
 import type {
   AttendancePolicy,
   AttendancePolicyRequest,
+  BranchAvailability,
   EffectiveStaffing,
+  PositionRequirement,
+  PositionRequirementKey,
+  PositionRequirementRequest,
   Schedule,
   ScheduleBatchResult,
   ScheduleItem,
@@ -12,6 +16,7 @@ import type {
   ShiftDetail,
   ShiftFilter,
   ShiftRequest,
+  StaffPosition,
   StaffingRule,
   StaffingRuleRequest,
 } from '@/types/scheduling';
@@ -42,8 +47,29 @@ export const scheduleApi = {
   publish: (range: ScheduleRange) => api.post<number>('/schedules/publish', range),
   deleteDrafts: (range: ScheduleRange) =>
     api.delete<number>(`/schedules/drafts?${new URLSearchParams(cleanParams(range) as Record<string, string>)}`),
+  /** Đổi vị trí đứng của ca chưa chấm công; null = quay về theo chức vụ chính. */
+  setPosition: (id: number, positionId: number | null) => api.put<null>(`/schedules/${id}/position`, { positionId }),
   /** Nháp → xóa hẳn; đã công bố & chưa tới giờ → hủy ca. */
   remove: (id: number) => api.delete<null>(`/schedules/${id}`),
+};
+
+/** Lịch rảnh nhân viên đã đăng ký cho một tuần (kèm người chưa đăng ký). */
+export const availabilityApi = {
+  branch: (branchId: number, weekStart: string) => api.get<BranchAvailability>('/availability', { branchId, weekStart }),
+};
+
+/** Số người cần cho từng chức vụ của ca (mặc định / theo thứ / theo ngày). */
+export const positionRequirementApi = {
+  list: (branchId?: number) => api.get<PositionRequirement[]>('/position-requirements', { branchId }),
+  save: (body: PositionRequirementRequest) => api.put<PositionRequirement>('/position-requirements', body),
+  remove: (key: PositionRequirementKey) =>
+    api.delete<null>(`/position-requirements?${new URLSearchParams(cleanParams(key) as Record<string, string>)}`),
+};
+
+/** Chức vụ kiêm nhiệm của nhân sự chi nhánh. */
+export const staffPositionApi = {
+  list: (branchId?: number) => api.get<StaffPosition[]>('/staff-positions', { branchId }),
+  setSecondary: (userId: number, positionIds: number[]) => api.put<StaffPosition>(`/staff-positions/${userId}`, { positionIds }),
 };
 
 /** Ngoại lệ định biên ca theo chi nhánh / ngày / thứ trong tuần. */
