@@ -3,6 +3,7 @@ import { Button } from '@astryxdesign/core/Button';
 import { CheckboxList, CheckboxListItem } from '@astryxdesign/core/CheckboxList';
 import { MetadataList, MetadataListItem } from '@astryxdesign/core/MetadataList';
 import { ScrollableArea } from '@astryxdesign/core/ScrollableArea';
+import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl';
 import { Selector } from '@astryxdesign/core/Selector';
 import { HStack, VStack } from '@astryxdesign/core/Stack';
 import { Text } from '@astryxdesign/core/Text';
@@ -19,6 +20,7 @@ import { matchesSearch } from '@/lib/search';
 import type { EmployeeAvailability, Schedule, ScheduleItem, Shift, StaffPosition } from '@/types/scheduling';
 import { scheduleColor, scheduleStateLabel, shiftLabel } from '../scheduleUi';
 import type { GridEmployee } from './ScheduleGrid';
+import { useAutoSchedule } from './AutoSchedulePanel';
 
 /** Gửi danh sách ca (bản nháp); lỗi xung đột hiển thị từng dòng trong hộp thoại. */
 function useCreateSchedules(branchId: number | undefined, onSaved: () => void, onClose: () => void) {
@@ -150,7 +152,7 @@ export function AddShiftModal({ target, branchId, shifts, existing, staff, avail
 }
 
 // =============================================================================
-// Xếp nhanh: nhiều nhân viên × một ca × nhiều ngày trong tuần
+// Xếp nhanh trong tuần: tự phân ca theo định biên và lịch rảnh, hoặc thủ công (nhiều nhân viên × một ca × nhiều ngày)
 // =============================================================================
 
 interface QuickProps {
@@ -160,15 +162,53 @@ interface QuickProps {
   today: string;
   employees: GridEmployee[];
   shifts: Shift[];
+  /** Chức vụ chính / kiêm nhiệm của nhân sự chi nhánh. */
+  staff: Map<number, StaffPosition>;
+  availability: Map<number, EmployeeAvailability> | null;
+  schedules: Schedule[];
   onClose: () => void;
   onSaved: () => void;
 }
 
-export function QuickScheduleModal({ open, branchId, days, today, employees, shifts, onClose, onSaved }: QuickProps) {
+export function QuickScheduleModal({ open, branchId, days, today, employees, shifts, staff, availability, schedules, onClose, onSaved }: QuickProps) {
+  const [mode, setMode] = useState('auto');
   const [userIds, setUserIds] = useState<string[]>([]);
   const [shiftId, setShiftId] = useState<string>('');
   const [selectedDays, setSelectedDays] = useState<string[]>([]);
+  const [position, setPosition] = useState('');
   const { saving, error, setError, submit } = useCreateSchedules(branchId, onSaved, onClose);
+  const auto = useAutoSchedule({
+    active: open && mode === 'auto',
+    branchId,
+    weekStart: days[0],
+    shifts,
+    staff,
+    availability,
+    schedules,
+    onSaved,
+    onClose,
+  });
+
+  // Các chức vụ đang có người đảm nhiệm trong chi nhánh
+  const positionChoices = useMemo(() => {
+    const titles = new Map<number, string>();
+    for (const p of staff.values()) {
+      for (const x of [p.primary, ...p.secondary]) if (x) titles.set(x.id, x.title);
+    }
+    return [
+      { value: '', label: 'Theo chức vụ chính của từng người' },
+      ...[...titles].sort((a, b) => a[1].localeCompare(b[1], 'vi')).map(([id, title]) => ({ value: String(id), label: title })),
+    ];
+  }, [staff]);
+  const unable = position
+    ? userIds.flatMap((id) => {
+        const p = staff.get(Number(id));
+        const can = p && [p.primary, ...p.secondary].some((x) => x?.id === Number(position));
+        return p && !can ? [p.fullName] : [];
+      })
+    : [];
+  /** Chỉ ghi vị trí lên ca khi khác chức vụ chính của người đó. */
+  const positionFor = (userId: number) => (position && staff.get(userId)?.primary?.id !== Number(position) ? Number(position) : undefined);
 
   const futureDays = useMemo(() => days.filter((d) => d >= today), [days, today]);
   const employeeItems = useMemo(() => employees.map((e) => ({ id: String(e.id), label: `${e.fullName} (${e.employeeCode})` })), [employees]);
@@ -187,8 +227,14 @@ export function QuickScheduleModal({ open, branchId, days, today, employees, shi
     // Mặc định: các ngày làm việc T2–T6 còn lại của tuần; cuối tuần thì chọn các ngày còn lại
     const weekdays = days.filter((d, i) => i < 5 && d >= today);
     setSelectedDays(weekdays.length > 0 ? weekdays : futureDays);
+    setPosition('');
     setError(null);
   }, [open, shifts, days, today, futureDays, setError]);
+
+  // Mỗi lần mở lại bắt đầu ở chế độ tự phân ca
+  useEffect(() => {
+    if (!open) setMode('auto');
+  }, [open]);
 
   const count = userIds.length * selectedDays.length;
 
@@ -196,59 +242,99 @@ export function QuickScheduleModal({ open, branchId, days, today, employees, shi
     <Modal
       open={open}
       onClose={onClose}
-      size="md"
+      size={mode === 'auto' ? 'lg' : 'md'}
       purpose="form"
       title="Xếp nhanh trong tuần"
-      description="Xếp một ca cho nhiều nhân viên vào nhiều ngày cùng lúc. Lịch tạo ra là bản nháp."
+      description={
+        mode === 'auto'
+          ? `Đề xuất cho tuần ${formatDayMonth(days[0])} – ${formatDayMonth(days[6])} theo định biên, lịch rảnh và đơn nghỉ. Chưa lưu gì cho tới khi bạn bấm lưu.`
+          : 'Xếp một ca cho nhiều nhân viên vào nhiều ngày cùng lúc. Lịch tạo ra là bản nháp.'
+      }
       footer={
         <>
           <Button label="Hủy" variant="secondary" onClick={onClose} />
-          <Button
-            label={count > 0 ? `Xếp ${count} ca` : 'Xếp ca'}
-            variant="primary"
-            isLoading={saving}
-            isDisabled={!shiftId}
-            onClick={() =>
-              submit(userIds.flatMap((u) => selectedDays.map((d) => ({ userId: Number(u), shiftId: Number(shiftId), workDate: d }))))
-            }
-          />
+          {mode === 'auto' ? (
+            <>
+              <Button label="Tạo lại đề xuất" variant="secondary" isDisabled={auto.loading || auto.saving} onClick={() => void auto.reload()} />
+              <Button
+                label={auto.count > 0 ? `Lưu ${auto.count} ca nháp` : 'Lưu ca nháp'}
+                variant="primary"
+                isLoading={auto.saving}
+                isDisabled={!auto.canSave}
+                onClick={() => void auto.save()}
+              />
+            </>
+          ) : (
+            <Button
+              label={count > 0 ? `Xếp ${count} ca` : 'Xếp ca'}
+              variant="primary"
+              isLoading={saving}
+              isDisabled={!shiftId}
+              onClick={() =>
+                submit(
+                  userIds.flatMap((u) =>
+                    selectedDays.map((d) => ({ userId: Number(u), shiftId: Number(shiftId), workDate: d, positionId: positionFor(Number(u)) })),
+                  ),
+                )
+              }
+            />
+          )}
         </>
       }
     >
       <VStack gap={4}>
-        <ErrorList error={error} />
-        <Tokenizer
-          label="Nhân viên"
-          description={userIds.length > 0 ? `Đã chọn ${userIds.length} nhân viên` : 'Gõ tên (có dấu hoặc không dấu) hoặc mã nhân viên để tìm.'}
-          placeholder="Tìm và chọn nhân viên"
-          searchSource={employeeSource}
-          value={employeeItems.filter((item) => userIds.includes(item.id))}
-          onChange={(items) => setUserIds(items.map((item) => item.id))}
-          hasEntriesOnFocus
-          hasClear
-          debounceMs={0}
-          maxMenuItems={employeeItems.length}
-          emptySearchText="Không tìm thấy nhân viên"
-        />
-        <Selector
-          label="Ca làm việc"
-          hasSearch
-          options={shifts.map((s) => ({ value: String(s.id), label: `${s.name} — ${shiftLabel(s)}` }))}
-          value={shiftId}
-          onChange={(v) => setShiftId(v ?? '')}
-          placeholder="Chọn ca"
-        />
-        <CheckboxList label="Các ngày" value={selectedDays} onChange={setSelectedDays} density="compact">
-          {days.map((d, i) => (
-            <CheckboxListItem
-              key={d}
-              value={d}
-              label={`${weekdayLabels[i]}, ${formatDayMonth(d)}`}
-              isDisabled={d < today}
-              description={d < today ? 'Ngày đã qua' : undefined}
+        <SegmentedControl label="Cách xếp" value={mode} onChange={setMode}>
+          <SegmentedControlItem value="auto" label="Tự phân ca" />
+          <SegmentedControlItem value="manual" label="Thủ công" />
+        </SegmentedControl>
+        {mode === 'auto' ? (
+          open && auto.view
+        ) : (
+          <>
+            <ErrorList error={error} />
+            <Tokenizer
+              label="Nhân viên"
+              description={userIds.length > 0 ? `Đã chọn ${userIds.length} nhân viên` : 'Gõ tên (có dấu hoặc không dấu) hoặc mã nhân viên để tìm.'}
+              placeholder="Tìm và chọn nhân viên"
+              searchSource={employeeSource}
+              value={employeeItems.filter((item) => userIds.includes(item.id))}
+              onChange={(items) => setUserIds(items.map((item) => item.id))}
+              hasEntriesOnFocus
+              hasClear
+              debounceMs={0}
+              maxMenuItems={employeeItems.length}
+              emptySearchText="Không tìm thấy nhân viên"
             />
-          ))}
-        </CheckboxList>
+            <Selector
+              label="Ca làm việc"
+              hasSearch
+              options={shifts.map((s) => ({ value: String(s.id), label: `${s.name} — ${shiftLabel(s)}` }))}
+              value={shiftId}
+              onChange={(v) => setShiftId(v ?? '')}
+              placeholder="Chọn ca"
+            />
+            <Selector
+              label="Vị trí trong ca"
+              options={positionChoices}
+              value={position}
+              onChange={(v) => setPosition(v ?? '')}
+            />
+            {unable.length > 0 && (
+              <Notice status="warning" title={`Không đảm nhiệm vị trí này: ${unable.join(', ')}. Bỏ người đó hoặc khai báo kiêm nhiệm trước.`} />
+            )}
+            <CheckboxList label="Các ngày" value={selectedDays} onChange={setSelectedDays} density="compact">
+              {days.map((d, i) => (
+                <CheckboxListItem
+                  key={d}
+                  value={d}
+                  label={`${weekdayLabels[i]}, ${formatDayMonth(d)}`}
+                  isDisabled={d < today}
+                  description={d < today ? 'Ngày đã qua' : undefined}
+                />
+              ))}
+            </CheckboxList>
+          </>
+        )}
       </VStack>
     </Modal>
   );

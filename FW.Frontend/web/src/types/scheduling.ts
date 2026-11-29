@@ -189,6 +189,83 @@ export interface ScheduleBatchResult {
   skippedReasons: string[];
 }
 
+// ---------------------------------------------------------------- Tự phân ca
+
+/** Một ca được đề xuất. positionId = vị trí cần ghi lên ca khi lưu (null = theo chức vụ chính). */
+export interface AutoAssignment {
+  userId: number;
+  shiftId: number;
+  workDate: string;
+  positionId: number | null;
+  employeeCode: string;
+  fullName: string;
+  employmentType: string;
+  /** Vị trí trong định biên được lấp; null = chỗ "ai làm cũng được". */
+  fillsPositionId: number | null;
+  fillsPositionTitle: string | null;
+  isSecondary: boolean;
+  registered: boolean;
+}
+
+export interface AutoShortage {
+  positionId: number | null;
+  positionTitle: string | null;
+  missing: number;
+  reasons: string[];
+}
+
+export interface AutoSlot {
+  workDate: string;
+  shiftId: number;
+  shiftCode: string;
+  shiftName: string;
+  startTime: string;
+  endTime: string;
+  required: number;
+  existing: number;
+  proposed: number;
+  shortages: AutoShortage[];
+}
+
+export interface AutoEmployee {
+  userId: number;
+  employeeCode: string;
+  fullName: string;
+  employmentType: string;
+  registered: boolean;
+  existingShifts: number;
+  proposedShifts: number;
+  /** Tổng giờ trong tuần nếu lưu toàn bộ đề xuất. */
+  totalHours: number;
+}
+
+/** Khớp AutoSchedulePreviewDto: đề xuất phân ca của một tuần, chưa lưu gì. */
+export interface AutoSchedulePreview {
+  branchId: number;
+  weekStart: string;
+  weekEnd: string;
+  deadline: string;
+  isClosed: boolean;
+  requiredCount: number;
+  proposedCount: number;
+  missingCount: number;
+  assignments: AutoAssignment[];
+  slots: AutoSlot[];
+  employees: AutoEmployee[];
+  warnings: string[];
+}
+
+/** Khớp SchedulingSettingsDto — áp dụng toàn công ty. */
+export interface SchedulingSettings {
+  /** 1 (Thứ Hai) … 7 (Chủ nhật) của tuần liền trước tuần được đăng ký. */
+  availabilityDeadlineDay: number;
+  /** HH:mm */
+  availabilityDeadlineTime: string;
+  maxShiftsPerDay: number;
+  partTimeMaxWeeklyHours: number;
+  minRestHours: number;
+}
+
 // ---------------------------------------------------------------- Định biên theo vị trí
 
 export type PositionScope = 'default' | StaffingScope;

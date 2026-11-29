@@ -3,6 +3,7 @@ import type { PaginatedResult } from '@/types/api';
 import type {
   AttendancePolicy,
   AttendancePolicyRequest,
+  AutoSchedulePreview,
   BranchAvailability,
   EffectiveStaffing,
   PositionRequirement,
@@ -19,6 +20,7 @@ import type {
   StaffPosition,
   StaffingRule,
   StaffingRuleRequest,
+  SchedulingSettings,
 } from '@/types/scheduling';
 
 export const shiftApi = {
@@ -44,6 +46,9 @@ export const scheduleApi = {
   create: (branchId: number | undefined, items: ScheduleItem[]) => api.post<ScheduleBatchResult>('/schedules', { branchId, items }),
   copy: (body: { branchId?: number; sourceFrom: string; targetFrom: string; days: number }) =>
     api.post<ScheduleBatchResult>('/schedules/copy', body),
+  /** Đề xuất phân ca cho tuần (chỉ đọc); lưu các dòng được chọn bằng create. */
+  autoPreview: (branchId: number | undefined, weekStart: string) =>
+    api.post<AutoSchedulePreview>('/schedules/auto/preview', { branchId, weekStart }),
   publish: (range: ScheduleRange) => api.post<number>('/schedules/publish', range),
   deleteDrafts: (range: ScheduleRange) =>
     api.delete<number>(`/schedules/drafts?${new URLSearchParams(cleanParams(range) as Record<string, string>)}`),
@@ -56,6 +61,12 @@ export const scheduleApi = {
 /** Lịch rảnh nhân viên đã đăng ký cho một tuần (kèm người chưa đăng ký). */
 export const availabilityApi = {
   branch: (branchId: number, weekStart: string) => api.get<BranchAvailability>('/availability', { branchId, weekStart }),
+};
+
+/** Hạn đăng ký lịch rảnh và giới hạn khi tự phân ca. Admin / HR sửa, Quản lý chỉ xem. */
+export const schedulingSettingsApi = {
+  get: () => api.get<SchedulingSettings>('/scheduling-settings'),
+  update: (body: SchedulingSettings) => api.put<SchedulingSettings>('/scheduling-settings', body),
 };
 
 /** Số người cần cho từng chức vụ của ca (mặc định / theo thứ / theo ngày). */

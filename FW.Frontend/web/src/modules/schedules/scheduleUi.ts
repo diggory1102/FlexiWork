@@ -93,6 +93,42 @@ export function positionFill(counts: Map<string, number>, shiftId: number, day: 
   return positions.map((p) => ({ ...p, filled: counts.get(`${shiftId}|${day}|${p.positionId}`) ?? 0 }));
 }
 
+/** Một ô (ngày, ca) chưa đủ người. */
+export interface Shortage {
+  day: string;
+  shiftCode: string;
+  missing: number;
+  /** "Pha chế 1, Thu ngân 1"; rỗng = chỉ thiếu số người chung. */
+  positions: string;
+}
+
+/**
+ * Các ô còn thiếu người từ hôm nay: thiếu theo vị trí hoặc dưới số tối thiểu (cùng cách đếm với hàng định biên trên lưới).
+ * Số thiếu lấy số lớn hơn giữa hai cách, vì một người thêm vào có thể bù cả hai.
+ */
+export function weekShortages(
+  today: string,
+  shifts: Shift[],
+  staffing: { shiftId: number; date: string; minStaff: number | null; positions: PositionHeadcount[] }[],
+  schedules: Schedule[],
+): Shortage[] {
+  const staffed = countStaffed(schedules);
+  const byPosition = countByPosition(schedules);
+  const code = new Map(shifts.map((s) => [s.id, s.shiftCode]));
+  return staffing
+    .filter((cell) => cell.date >= today)
+    .flatMap((cell) => {
+      const short = positionFill(byPosition, cell.shiftId, cell.date, cell.positions).filter((p) => p.filled < p.headcount);
+      const byRole = short.reduce((sum, p) => sum + p.headcount - p.filled, 0);
+      const total = (cell.minStaff ?? 0) - (staffed.get(`${cell.shiftId}|${cell.date}`) ?? 0);
+      const missing = Math.max(byRole, total, 0);
+      if (missing === 0) return [];
+      const positions = short.map((p) => `${p.positionTitle} ${p.headcount - p.filled}`).join(', ');
+      return [{ day: cell.date, shiftCode: code.get(cell.shiftId) ?? `#${cell.shiftId}`, missing, positions }];
+    })
+    .sort((a, b) => a.day.localeCompare(b.day) || a.shiftCode.localeCompare(b.shiftCode));
+}
+
 export type StaffingState = 'short' | 'ok' | 'full' | 'over';
 
 /** short: chưa đủ tối thiểu · ok: trong khoảng · full: chạm tối đa · over: vượt tối đa (sau khi hạ định biên). */

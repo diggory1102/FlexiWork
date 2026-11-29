@@ -61,6 +61,8 @@ public interface IAutoScheduleService
 /// </summary>
 public class AutoScheduleService : IAutoScheduleService
 {
+    private const int MaxNamesInWarning = 15;
+
     private readonly IScheduleRepository _schedules;
     private readonly IShiftRepository _shifts;
     private readonly IShiftStaffingRuleRepository _staffingRules;
@@ -247,13 +249,13 @@ public class AutoScheduleService : IAutoScheduleService
         var partTime = silent.Where(m => m.IsPartTime).Select(m => people[m.UserId].FullName).ToList();
         if (partTime.Count > 0)
         {
-            warnings.Add($"{partTime.Count} nhân viên bán thời gian chưa đăng ký nên không được tự phân: {string.Join(", ", partTime)}.");
+            warnings.Add($"{partTime.Count} nhân viên bán thời gian chưa đăng ký nên không được tự phân: {Names(partTime)}.");
         }
         var fullTime = silent.Where(m => !m.IsPartTime).Select(m => people[m.UserId].FullName).ToList();
         if (fullTime.Count > 0)
         {
             warnings.Add($"{fullTime.Count} nhân viên toàn thời gian chưa đăng ký, được coi là làm được mọi ngày không nghỉ phép " +
-                         $"(tối đa {AutoScheduler.MaxDaysPerWeekWhenUnregistered} ngày): {string.Join(", ", fullTime)}.");
+                         $"(tối đa {AutoScheduler.MaxDaysPerWeekWhenUnregistered} ngày): {Names(fullTime)}.");
         }
 
         foreach (var slot in plan.Slots.Where(s => s.OverMax > 0))
@@ -263,6 +265,11 @@ public class AutoScheduleService : IAutoScheduleService
         }
         return warnings;
     }
+
+    /// <summary>Chi nhánh đông người: chỉ nêu vài tên đầu, còn lại đếm.</summary>
+    private static string Names(IReadOnlyList<string> names) => names.Count <= MaxNamesInWarning
+        ? string.Join(", ", names)
+        : $"{string.Join(", ", names.Take(MaxNamesInWarning))} và {names.Count - MaxNamesInWarning} người khác";
 
     private static AutoScheduleAssignmentDto ToDto(AutoAssignment a, User user, IReadOnlyDictionary<int, string> titles) => new(
         a.UserId, a.Shift.Id, DateOnly.FromDateTime(a.Date), a.PositionId,

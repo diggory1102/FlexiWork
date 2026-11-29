@@ -1,4 +1,4 @@
-import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Button } from '@astryxdesign/core/Button';
 import { ButtonGroup } from '@astryxdesign/core/ButtonGroup';
 import { Icon } from '@astryxdesign/core/Icon';
@@ -8,7 +8,7 @@ import { HStack, VStack } from '@astryxdesign/core/Stack';
 import { Switch } from '@astryxdesign/core/Switch';
 import { Text } from '@astryxdesign/core/Text';
 import { Token } from '@astryxdesign/core/Token';
-import { CalendarCheck, ChevronLeft, ChevronRight, Copy, Eraser, UserCog, Users, UsersRound, Zap } from 'lucide-react';
+import { CalendarCheck, ChevronLeft, ChevronRight, Copy, Eraser, Settings2, UserCog, Users, UsersRound, Zap } from 'lucide-react';
 import { PageFrame } from '@/layouts/PageFrame';
 import { EmptyState, ErrorList, Spinner, type ErrorDetail } from '@/components/ui/Feedback';
 import { ConfirmDialog } from '@/components/ui/Modal';
@@ -20,7 +20,7 @@ import { useAuthStore } from '@/stores/authStore';
 import { useLookupStore } from '@/stores/lookupStore';
 import { toast } from '@/stores/toastStore';
 import { formatDate, todayIso } from '@/lib/format';
-import { addDays, startOfWeek, weekDays } from '@/lib/dates';
+import { addDays, formatDayMonth, startOfWeek, weekDays, weekdayIndex, weekdayLabels } from '@/lib/dates';
 import { matchesSearch } from '@/lib/search';
 import { RoleGroups } from '@/types/auth';
 import type { BranchAvailability, EffectiveStaffing, Schedule, Shift, StaffPosition } from '@/types/scheduling';
@@ -30,9 +30,12 @@ import { StaffingDialog } from '../components/StaffingDialog';
 import { PositionRequirementDialog } from '../components/PositionRequirementDialog';
 import { SecondaryPositionDialog } from '../components/SecondaryPositionDialog';
 import { AvailabilitySummary } from '../components/AvailabilitySummary';
-import { legend } from '../scheduleUi';
+import { SchedulingSettingsDialog } from '../components/SchedulingSettingsDialog';
+import { legend, weekShortages } from '../scheduleUi';
 
 type Confirm = 'publish' | 'copy' | 'clear' | null;
+
+const MAX_LISTED_SHORTAGES = 6;
 
 /**
  * Xếp lịch theo tuần cho một chi nhánh (UC 3.2 – 3.3): lịch mới là bản nháp, công bố để nhân viên thấy trên app.
@@ -59,6 +62,7 @@ export function SchedulesPage() {
   const [showAvailability, setShowAvailability] = useState(true);
   const [positionDialog, setPositionDialog] = useState(false);
   const [secondaryDialog, setSecondaryDialog] = useState(false);
+  const [settingsDialog, setSettingsDialog] = useState(false);
   const [loading, setLoading] = useState(false);
   const [report, setReport] = useState<ErrorDetail | null>(null);
 
@@ -156,11 +160,35 @@ export function SchedulesPage() {
     }
   };
 
-  const confirmTexts: Record<Exclude<Confirm, null>, { title: string; message: string; button: string; tone: 'primary' | 'danger' }> = {
+  // Định biên còn thiếu trong tuần đang xem: vẫn công bố được nhưng phải xác nhận
+  const shortages = weekShortages(today, shifts, staffing, schedules);
+  const publishText = `Công bố ${drafts} ca nháp của tuần ${formatDate(days[0])} – ${formatDate(days[6])}? Nhân viên sẽ thấy lịch trên ứng dụng và chấm công được theo lịch này.`;
+  const publishMessage =
+    shortages.length === 0 ? (
+      publishText
+    ) : (
+      <VStack gap={2}>
+        <Text weight="semibold">
+          Còn thiếu {shortages.reduce((sum, s) => sum + s.missing, 0)} lượt người ở {shortages.length} ca:
+        </Text>
+        <VStack gap={0.5}>
+          {shortages.slice(0, MAX_LISTED_SHORTAGES).map((s) => (
+            <Text key={`${s.day}|${s.shiftCode}`} size="sm">
+              • {weekdayLabels[weekdayIndex(s.day)]} {formatDayMonth(s.day)} · {s.shiftCode}: thiếu {s.missing}
+              {s.positions ? ` (${s.positions})` : ''}
+            </Text>
+          ))}
+          {shortages.length > MAX_LISTED_SHORTAGES && <Text size="sm">• và {shortages.length - MAX_LISTED_SHORTAGES} ca khác</Text>}
+        </VStack>
+        <Text>{publishText}</Text>
+      </VStack>
+    );
+
+  const confirmTexts: Record<Exclude<Confirm, null>, { title: string; message: ReactNode; button: string; tone: 'primary' | 'danger' }> = {
     publish: {
       title: 'Công bố lịch tuần',
-      message: `Công bố ${drafts} ca nháp của tuần ${formatDate(days[0])} – ${formatDate(days[6])}? Nhân viên sẽ thấy lịch trên ứng dụng và chấm công được theo lịch này.`,
-      button: 'Công bố',
+      message: publishMessage,
+      button: shortages.length > 0 ? 'Vẫn công bố' : 'Công bố',
       tone: 'primary',
     },
     copy: {
@@ -225,6 +253,9 @@ export function SchedulesPage() {
               <Button label="Định biên ca" variant="ghost" size="sm" icon={<Icon icon={Users} />} onClick={() => setStaffingTarget({ open: true })} isDisabled={!branchId} />
               <Button label="Định biên vị trí" variant="ghost" size="sm" icon={<Icon icon={UsersRound} />} onClick={() => setPositionDialog(true)} isDisabled={!branchId} />
               <Button label="Kiêm nhiệm" variant="ghost" size="sm" icon={<Icon icon={UserCog} />} onClick={() => setSecondaryDialog(true)} isDisabled={!branchId} />
+              {isCompanyWide && (
+                <Button label="Cài đặt xếp lịch" variant="ghost" size="sm" icon={<Icon icon={Settings2} />} onClick={() => setSettingsDialog(true)} />
+              )}
               <Text type="supporting">
                 {schedules.length === 0 ? 'Tuần này chưa có ca nào.' : `${published} ca đã công bố · ${drafts} ca nháp${cancelled > 0 ? ` · ${cancelled} ca đã hủy` : ''}`}
                 {query.trim() ? ` · Hiện ${visibleEmployees.length}/${employees.length} nhân viên` : ''}
@@ -286,6 +317,9 @@ export function SchedulesPage() {
         today={today}
         employees={employees}
         shifts={shifts}
+        staff={positionsByUser}
+        availability={availabilityByUser}
+        schedules={schedules}
         onClose={() => setQuickOpen(false)}
         onSaved={() => void load()}
       />
@@ -305,6 +339,7 @@ export function SchedulesPage() {
         onChanged={() => void load()}
       />
       <SecondaryPositionDialog open={secondaryDialog} staff={staffPositions} onClose={() => setSecondaryDialog(false)} onChanged={() => void load()} />
+      <SchedulingSettingsDialog open={settingsDialog} onClose={() => setSettingsDialog(false)} onSaved={() => void load()} />
       <ScheduleDetailModal
         schedule={detail}
         today={today}
