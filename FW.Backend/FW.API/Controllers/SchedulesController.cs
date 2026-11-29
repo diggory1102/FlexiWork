@@ -13,10 +13,12 @@ namespace FW.API.Controllers;
 public class SchedulesController : ApiControllerBase
 {
     private readonly IScheduleService _scheduleService;
+    private readonly IAutoScheduleService _autoScheduleService;
 
-    public SchedulesController(IScheduleService scheduleService)
+    public SchedulesController(IScheduleService scheduleService, IAutoScheduleService autoScheduleService)
     {
         _scheduleService = scheduleService;
+        _autoScheduleService = autoScheduleService;
     }
 
     /// <summary>Lịch đã công bố của tôi (mặc định 14 ngày từ hôm nay; tối đa 62 ngày).</summary>
@@ -38,6 +40,15 @@ public class SchedulesController : ApiControllerBase
         var result = await _scheduleService.CreateAsync(request, cancellationToken);
         return Created(result, $"Đã xếp {result.Created} ca (bản nháp). Bấm \"Công bố\" để nhân viên thấy lịch.");
     }
+
+    /// <summary>
+    /// Tự phân ca (xem trước): đề xuất người cho các ca còn thiếu của một tuần theo định biên, lịch rảnh, đơn nghỉ và lịch đã có.
+    /// Không ghi lịch nào; muốn lưu thì gửi các dòng đề xuất qua POST api/schedules.
+    /// </summary>
+    [HttpPost("auto/preview")]
+    [Authorize(Roles = RoleNames.Managers)]
+    public async Task<IActionResult> PreviewAuto([FromBody] AutoSchedulePreviewRequest request, CancellationToken cancellationToken) =>
+        Success(await _autoScheduleService.PreviewAsync(request, cancellationToken));
 
     /// <summary>Sao chép lịch một khoảng ngày (VD tuần trước) sang khoảng khác, bỏ qua ca không hợp lệ / xung đột.</summary>
     [HttpPost("copy")]
