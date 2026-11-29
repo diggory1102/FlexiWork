@@ -1,5 +1,6 @@
 // Nạp dữ liệu DEMO quy mô 30–80 nhân sự (Task 6.4): nhiều chi nhánh, lịch làm việc ~12 tuần, lịch sử chấm công, đơn nghỉ / OT / giải trình / đổi ca,
 // kèm vài nhân viên "xấu dần" (đi muộn, vắng, xin nghỉ tăng ở các tuần gần đây) để minh họa cảnh báo nghỉ việc (Task 7.4).
+// Tuần xa nhất chưa có lịch nhưng đã có lịch rảnh, định biên theo vị trí và kiêm nhiệm để demo tự phân ca (Task 6.7, AutoScheduleDemo).
 //
 //   dotnet run -c Release --project FW.Backend/tools/DemoDataSeeder -- --connection "<chuỗi kết nối>" [tùy chọn]
 //
@@ -70,10 +71,12 @@ static DateTime MondayOf(DateTime d) => d.Date.AddDays(-(((int)d.DayOfWeek + 6) 
 var thisMonday = MondayOf(today);
 var windowStart = thisMonday.AddDays(-7 * weeksBack);
 var windowEnd = thisMonday.AddDays(7 * weeksAhead + 6);
+var autoMonday = thisMonday.AddDays(7 * weeksAhead); // tuần cuối cùng: để trống lịch cho tự phân ca
 int WeeksFromEnd(DateTime date) => (int)((thisMonday - MondayOf(date)).TotalDays / 7);
 
 Console.WriteLine($"Đích: {builder.Server} / {builder.Database}  ({(isLocal ? "local" : "TRÊN MẠNG")})");
-Console.WriteLine($"Khoảng lịch: {windowStart:dd/MM/yyyy} → {windowEnd:dd/MM/yyyy} (hôm nay {today:dd/MM/yyyy})");
+Console.WriteLine($"Khoảng lịch: {windowStart:dd/MM/yyyy} → {autoMonday.AddDays(-1):dd/MM/yyyy} (hôm nay {today:dd/MM/yyyy}); " +
+                  $"tuần {autoMonday:dd/MM} – {windowEnd:dd/MM} để trống cho tự phân ca");
 
 await using var session = new DbSession(new MySqlDbConnectionFactory(connectionString));
 var db = new Db(session);
@@ -81,6 +84,8 @@ var db = new Db(session);
 await session.ExecuteInTransactionAsync(async _ =>
 {
     // ---------------------------------------------------------------- 0. Xóa bộ demo cũ
+    // Định biên theo vị trí của ba ca demo cũng là dữ liệu demo (kể cả dòng khai thêm trên Web)
+    await db.ExecAsync("DELETE FROM shift_position_requirements WHERE shift_id IN (SELECT id FROM shifts WHERE shift_code IN ('DM-SANG', 'DM-CHIEU', 'DM-TOI'))");
     var oldIds = await db.QueryAsync<int>("SELECT id FROM users WHERE employee_code LIKE 'DM%' AND email LIKE '%@demo.flexiwork.vn'");
     if (oldIds.Count > 0)
     {
@@ -90,7 +95,8 @@ await session.ExecuteInTransactionAsync(async _ =>
         await db.ExecAsync("DELETE FROM attendance_logs WHERE user_id IN @Ids", p);
         await db.ExecAsync("DELETE FROM schedules WHERE user_id IN @Ids", p);
         await db.ExecAsync("DELETE FROM payslip_items WHERE payslip_id IN (SELECT id FROM payslips WHERE user_id IN @Ids)", p);
-        foreach (var table in new[] { "payslips", "monthly_timesheets", "user_allowances", "leave_balance_adjustments", "leave_balances", "notifications", "conversation_members", "face_profiles", "user_roles" })
+        await db.ExecAsync("DELETE FROM availability_slots WHERE week_id IN (SELECT id FROM availability_weeks WHERE user_id IN @Ids)", p);
+        foreach (var table in new[] { "payslips", "monthly_timesheets", "user_allowances", "leave_balance_adjustments", "leave_balances", "notifications", "conversation_members", "face_profiles", "user_roles", "availability_weeks", "user_secondary_positions" })
         {
             await db.ExecAsync($"DELETE FROM {table} WHERE user_id IN @Ids", p);
         }
@@ -408,8 +414,10 @@ await session.ExecuteInTransactionAsync(async _ =>
     }
 
     // ---------------------------------------------------------------- 6. Ghi lịch + chấm công + quỹ phép + đơn nghỉ
-    foreach (var slot in slots) slot.Schedule.UserId = slot.Person.Id;
-    await db.InsertManyAsync("schedules", slots.Select(s => s.Schedule).ToList());
+    // Tuần để trống vẫn được sinh ở bước 3 (đơn nghỉ lấy ngày từ đó) nhưng không ghi vào lịch
+    var planned = slots.Where(s => s.Date < autoMonday).ToList();
+    foreach (var slot in planned) slot.Schedule.UserId = slot.Person.Id;
+    await db.InsertManyAsync("schedules", planned.Select(s => s.Schedule).ToList());
     var scheduleIds = (await db.QueryAsync<ScheduleKey>(
             "SELECT id AS Id, user_id AS UserId, shift_id AS ShiftId, work_date AS WorkDate FROM schedules WHERE user_id IN @Ids", new { Ids = workers.Select(w => w.Id).ToList() }))
         .ToDictionary(k => (k.UserId, k.ShiftId, k.WorkDate.Date), k => k.Id);
@@ -460,7 +468,7 @@ await session.ExecuteInTransactionAsync(async _ =>
         // Người "xấu dần" xin đổi ca nhiều hơn: tín hiệu thứ tư của điểm nguy cơ nghỉ việc
         foreach (var person in workers.Where(w => w.Trait == Trait.Declining).Concat(workers.Where(w => w.Trait == Trait.Average).Take(2)))
         {
-            var date = PickDate(person, today.AddDays(1), today.AddDays(9));
+            var date = PickDate(person, today.AddDays(1), Min(today.AddDays(9), autoMonday.AddDays(-1)));
             if (date == null) continue;
             var mySlot = slots.First(s => s.Person == person && s.Date == date.Value.Date && !s.OnLeave);
             var colleague = workers.Where(w => w.Branch.Id == person.Branch.Id && w != person && !slots.Any(s => s.Person == w && s.Date == date.Value.Date)).OrderBy(_ => random.Next()).FirstOrDefault();
@@ -475,6 +483,9 @@ await session.ExecuteInTransactionAsync(async _ =>
     }
     await db.InsertManyAsync("leave_requests", extra);
 
+    // ---------------------------------------------------------------- 8. Tự phân ca: dữ liệu cho tuần chưa có lịch
+    var auto = await AutoScheduleDemo.SeedAsync(db, random, autoMonday, now, workers, shifts, salesPosition, baristaPosition, managerOf, annual?.Id, leaves);
+
     // Ngày gửi đơn = trước ngày áp dụng 2 ngày (CSDL tự gán created_at = lúc nạp dữ liệu nên chỉnh lại cho hợp lý). Đơn cho ngày sắp tới thì gửi
     // trong vài chục giờ qua — không bao giờ để ngày gửi nằm ở tương lai.
     await db.ExecAsync(
@@ -483,7 +494,9 @@ await session.ExecuteInTransactionAsync(async _ =>
 
     // ---------------------------------------------------------------- Tóm tắt
     Console.WriteLine();
-    Console.WriteLine($"Đã tạo: {people.Count} tài khoản ({workers.Count} nhân viên có lịch, {branches.Count} quản lý chi nhánh), {slots.Count} ca, {logs.Count} lượt chấm công, {leaves.Count + extra.Count} đơn.");
+    Console.WriteLine($"Đã tạo: {people.Count} tài khoản ({workers.Count} nhân viên có lịch, {branches.Count} quản lý chi nhánh), {planned.Count} ca, {logs.Count} lượt chấm công, {leaves.Count + extra.Count + auto.Leaves} đơn.");
+    Console.WriteLine($"Tự phân ca tuần {autoMonday:dd/MM/yyyy} – {windowEnd:dd/MM/yyyy}: {auto.Registered} người đã gửi lịch rảnh, {auto.Secondary} người kiêm nhiệm, " +
+                      $"{auto.Leaves} đơn nghỉ đã duyệt; tối Thứ Bảy cố ý cần nhiều pha chế hơn số người làm được.");
     Console.WriteLine($"Chi nhánh: {string.Join(", ", branches.Select(b => $"{b.Branch.BranchCode} ({people.Count(p => p.Branch.Id == b.Branch.Id && p.Works)} NV)"))}");
     Console.WriteLine($"Quản lý (mật khẩu chung): {string.Join(", ", people.Where(p => p.User.EmployeeCode.StartsWith("DMQ", StringComparison.Ordinal)).Select(p => p.User.Email))}");
     Console.WriteLine($"Nhân viên \"xấu dần\" (cho Task 7.4): {string.Join(", ", workers.Where(w => w.Trait == Trait.Declining).Select(w => $"{w.User.EmployeeCode} {w.User.FullName}"))}");

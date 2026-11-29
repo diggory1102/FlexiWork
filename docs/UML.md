@@ -1,5 +1,6 @@
 > **Cập nhật 14/11/2026:** bổ sung **Phân hệ 0 – Xác thực & Tài khoản** và các UC còn thiếu so với chức năng đã/sẽ cài đặt (đánh dấu ★); UC 1.6 sửa thành 4 vai trò (thêm HR). Tổng cộng **50 UC / 10 phân hệ**.
 > **Cập nhật 15/11/2026:** thêm **Phân hệ 10 – Trợ lý AI & Phân tích** (4 UC) → **55 UC / 11 phân hệ**. *(17/11/2026: bỏ UC 3.5 “Đăng ký nguyện vọng ca” — tùy chọn, chấm điểm nguy cơ nghỉ việc vẫn đủ tín hiệu mà không cần → còn **54 UC / 11 phân hệ**.)* Biểu đồ UC, đặc tả, activity, sequence sẽ vẽ một lần sau khi hoàn thiện sản phẩm (Task K.2).
+> **Cập nhật 29/11/2026:** Phân hệ 3 thêm tự phân ca (Task 6.7): UC 3.5 Đăng ký lịch rảnh, UC 3.6 Khai báo định biên theo vị trí, UC 3.7 Tự động đề xuất phân ca → **57 UC / 11 phân hệ** (UC 3.5 mới khác UC 3.5 đã bỏ ngày 17/11).
 
 #### **Phân hệ 0: Xác thực &amp; Tài khoản (04 UCs)** ★
 
@@ -31,12 +32,15 @@
 
 ---
 
-#### **Phân hệ 3: Quản lý Lịch &amp; Ca làm việc (05 UCs)**
+#### **Phân hệ 3: Quản lý Lịch &amp; Ca làm việc (07 UCs)**
 
 * **UC 3.1** **\- Khai báo &amp; Thiết lập khung ca làm việc:** Tạo mới và điều chỉnh các khung ca kíp linh hoạt áp dụng theo từng chi nhánh/cửa hàng[12]. *(Actor: Admin / Manager)*
-* **UC 3.2** **\- Phân ca &amp; Xếp lịch làm việc:** Thao tác xếp lịch phân ca cho nhân viên full-time/part-time theo chu kỳ tuần hoặc tháng[12]. *(Actor: Manager)*
-* **UC 3.3** **\- Phê duyệt &amp; Xuất bản lịch làm việc:** Chốt danh sách phân ca và công bố lịch làm việc chính thức lên hệ thống[19][20]. *(Actor: Manager / HR)*
+* **UC 3.2** **\- Phân ca &amp; Xếp lịch làm việc:** Thao tác xếp lịch phân ca cho nhân viên full-time/part-time theo chu kỳ tuần hoặc tháng[12] (gán từng ca, xếp nhanh nhiều người hoặc sao chép tuần trước), kèm vị trí đứng trong ca; lịch mới ở trạng thái nháp. *(Actor: Manager)*
+* **UC 3.3** **\- Phê duyệt &amp; Xuất bản lịch làm việc:** Chốt danh sách phân ca và công bố lịch làm việc chính thức lên hệ thống[19][20]; nếu còn ca thiếu người so với định biên thì liệt kê và yêu cầu xác nhận trước khi công bố. *(Actor: Manager / HR)*
 * **UC 3.4** **\- Tra cứu Lịch làm việc:** Xem chi tiết lịch ca cá nhân trên ứng dụng di động hoặc xem lịch làm việc của toàn chi nhánh[8]. *(Actor: Nhân viên, Manager)*
+* **UC 3.5** **\- Đăng ký lịch rảnh:** Nhân viên chọn trên ứng dụng di động những ca có thể làm của một tuần sắp tới (tối đa 4 tuần) và gửi trước hạn (mặc định 12:00 Thứ Năm); gửi mà không chọn ca nào nghĩa là bận cả tuần; quá hạn thì không sửa được, thay đổi qua đơn nghỉ / đổi ca. ★ *(Actor: Nhân viên)*
+* **UC 3.6** **\- Khai báo định biên theo vị trí &amp; Quy tắc xếp lịch:** Khai báo số người cần cho từng vị trí của mỗi ca (mọi ngày, theo thứ hoặc theo ngày cụ thể) và vị trí kiêm nhiệm của nhân viên; Admin / HR cấu hình hạn đăng ký lịch rảnh, số ca tối đa mỗi ngày, số giờ tối đa mỗi tuần của bán thời gian và giờ nghỉ tối thiểu giữa hai ca. ★ *(Actor: Manager / HR / Admin)*
+* **UC 3.7** **\- Tự động đề xuất phân ca:** Hệ thống đề xuất người cho từng ca trong tuần theo định biên, lịch rảnh, đơn nghỉ đã duyệt, vị trí đảm nhiệm được và quy tắc xếp lịch, nêu rõ ca còn thiếu và lý do; người xếp lịch xem trước, đổi người hoặc bỏ chọn rồi mới lưu thành lịch nháp (công bố ở UC 3.3). ★ *(Actor: Manager / HR / Admin)*
 
 ---
 
