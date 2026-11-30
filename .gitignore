@@ -42,6 +42,8 @@ Thumbs.db
 
 # ===== Tài liệu khóa luận (bản nháp, giữ cục bộ) =====
 docs/*.docx
+# Thư mục Word: có khóa luận của người khác (thông tin cá nhân), không đưa lên git
+docs/word/
 
 # ===== Cấu hình chứa bí mật (copy từ appsettings.Development.example.json) =====
 **/appsettings.Development.json
