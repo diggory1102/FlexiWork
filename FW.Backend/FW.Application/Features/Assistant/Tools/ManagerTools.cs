@@ -35,21 +35,19 @@ public sealed class GetPendingRequestsTool : IAssistantTool
         var limit = Math.Clamp(ToolArgs.Int(args, "limit") ?? 10, 1, 30);
         var items = await _hr.GetPendingRequestsAsync(companyWide ? null : ctx.BranchId, limit, ct);
 
-        return new ToolResult(new JsonObject
+        var scope = companyWide ? "toàn công ty" : "chi nhánh của bạn";
+        var data = new JsonObject
         {
-            ["scope"] = companyWide ? "toàn công ty" : "chi nhánh của bạn",
+            ["scope"] = scope,
             ["count"] = items.Count,
+            // Mỗi đơn là một dòng bắt đầu bằng tên, để mô hình chép lại mà không bỏ sót tên
             ["requests"] = new JsonArray(items.Select(r => (JsonNode)new JsonObject
             {
-                ["id"] = r.Id,
-                ["employee"] = r.EmployeeName,
-                ["type"] = r.LeaveTypeName,
-                ["start_date"] = r.StartDate.ToString("yyyy-MM-dd"),
-                ["end_date"] = r.EndDate.ToString("yyyy-MM-dd"),
-                ["days"] = r.DurationDays,
-                ["reason"] = r.Reason
+                ["line"] = AnswerFacts.PendingLine(r),
+                ["id"] = r.Id
             }).ToArray())
-        });
+        };
+        return new ToolResult(data, Facts: new PendingFacts(scope, items));
     }
 }
 

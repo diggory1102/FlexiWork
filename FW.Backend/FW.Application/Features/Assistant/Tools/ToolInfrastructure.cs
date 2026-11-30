@@ -29,7 +29,8 @@ public sealed record ToolContext(
     public string DateText => DateMentionExtractor.Extract(CurrentText, Today).Count > 0 ? CurrentText : UserText;
 }
 
-public sealed record ToolResult(JsonNode Data, AssistantDraft? Draft = null);
+/// <param name="Facts">Số liệu tra cứu dùng để đối chiếu câu trả lời cuối; null = không đối chiếu.</param>
+public sealed record ToolResult(JsonNode Data, AssistantDraft? Draft = null, AnswerFacts? Facts = null);
 
 public interface IAssistantTool
 {

@@ -185,15 +185,15 @@ public class StreamingTests
     public async Task A_streamed_answer_emits_conversation_then_deltas_then_done()
     {
         var w = new World();
-        w.Llm.Say("Bạn còn 11 ngày phép");
+        w.Llm.Say("Chào bạn, mình giúp được gì");
 
-        var events = await CollectAsync(w.NewAssistant().ChatStreamAsync(new ChatRequest(null, "Em còn mấy ngày phép?")));
+        var events = await CollectAsync(w.NewAssistant().ChatStreamAsync(new ChatRequest(null, "Xin chào")));
 
         Assert.IsType<ConversationEvent>(events[0]);
         var text = string.Concat(events.OfType<TextDeltaEvent>().Select(e => e.Text)).Trim();
-        Assert.Equal("Bạn còn 11 ngày phép", text);
+        Assert.Equal("Chào bạn, mình giúp được gì", text);
         var done = Assert.IsType<DoneEvent>(events[^1]);
-        Assert.Equal("Bạn còn 11 ngày phép", done.Reply.Reply);
+        Assert.Equal("Chào bạn, mình giúp được gì", done.Reply.Reply);
         Assert.Equal(((ConversationEvent)events[0]).ConversationId, done.Reply.ConversationId);
 
         // Đã lưu hội thoại như đường không streaming

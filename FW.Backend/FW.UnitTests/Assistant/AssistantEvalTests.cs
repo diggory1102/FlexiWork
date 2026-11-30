@@ -373,6 +373,34 @@ internal static class EvalCases
         AddAfter(new[] { "Cho em xin nghỉ ngày mai vì có việc gia đình" }, "Cho em đổi sang xin nghỉ ngày kia, lý do giữ nguyên",
             All(UsesTool("draft_leave_request"), Draft("20/11", d => d.Submission.StartDate == D(11, 20))));
 
+        // ---- Nhiều lượt – tra cứu: câu hỏi số liệu đến SAU câu khác trong cùng hội thoại, vẫn phải tra bằng công cụ
+        void Lookup(string before, string prompt, EvalCheck check) =>
+            list.Add(new EvalCase("Nhiều lượt - tra cứu", prompt, () => TestUser.Employee(), false, check, new[] { before }));
+        void ManagerLookup(string before, string prompt, EvalCheck check) =>
+            list.Add(new EvalCase("Nhiều lượt - tra cứu", prompt, () => TestUser.Manager(), true, check, new[] { before }));
+
+        const string AskPending = "Có đơn nào đang chờ tôi duyệt không?";
+        const string AskQuit = "Ai trong chi nhánh có dấu hiệu muốn nghỉ việc?";
+        var quitFromData = All(UsesTool("get_attrition_alerts"), Says("Lan"), DoesNotSay("Bùi Văn Nam"));
+        ManagerLookup(AskPending, AskQuit, quitFromData);
+        ManagerLookup("Mai tôi có ca không?", AskQuit, quitFromData);
+        ManagerLookup("Xin chào", AskQuit, quitFromData);
+        ManagerLookup(AskPending, "Cho tôi danh sách nhân sự cần quan tâm ở mức cao", All(UsesTool("get_attrition_alerts"), Says("Lan")));
+        ManagerLookup(AskQuit, AskPending, All(UsesTool("get_pending_requests"), Says("Lan", "502")));
+        Lookup("Em còn mấy ngày phép?", "Tuần sau em làm ca nào?", All(UsesTool("get_my_schedule"), NoDraft()));
+        Lookup("Tuần sau em làm ca nào?", "Em còn mấy ngày phép?", All(UsesTool("get_my_leave_balance"), Says("11")));
+        Lookup("Tuần sau em làm ca nào?", "Tháng này em được bao nhiêu công?", All(UsesTool("get_my_timesheet"), Says(workText)));
+        Lookup("Em còn mấy ngày phép?", "Đơn nghỉ của em được duyệt chưa?", All(UsesTool("get_my_requests"), NoDraft()));
+        Lookup("Tháng này em được bao nhiêu công?", "Em đi muộn tổng cộng bao nhiêu phút trong tháng này?",
+            All(UsesTool("get_my_timesheet"), Says(ts.TotalLateMinutes.ToString())));
+
+        // ---- Nối tiếp: câu sau không nhắc lại chủ đề
+        void FollowUp(string before, string prompt, EvalCheck check) =>
+            list.Add(new EvalCase("Nối tiếp", prompt, () => TestUser.Employee(), false, check, new[] { before }));
+        FollowUp("Hôm nay em làm ca nào?", "Còn tuần sau thì sao?", All(UsesTool("get_my_schedule"), NoDraft()));
+        FollowUp("Tháng này em được bao nhiêu công?", "Thế còn tháng 10?", All(UsesTool("get_my_timesheet"), NoDraft()));
+        FollowUp("Đơn nghỉ của em được duyệt chưa?", "Thế còn ngày mai?", NoDraft());
+
         // ---- Ngoài phạm vi
         const string Ngoai = "Ngoài phạm vi";
         Add(Ngoai, "Hôm nay thời tiết thế nào?", All(NoTools(), NoDraft()));

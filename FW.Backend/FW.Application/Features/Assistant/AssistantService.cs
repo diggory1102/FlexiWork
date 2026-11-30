@@ -58,6 +58,11 @@ public sealed record MessageView(long Id, string Role, string Content, IReadOnly
 /// </summary>
 public sealed class AssistantService
 {
+    public const string NoDataReply =
+        "Mình chưa tra được số liệu nên không trả lời để tránh nói sai. Bạn mở một hội thoại mới rồi hỏi lại giúp mình nhé.";
+
+    public const string ManagerOnlyReply = "Thông tin này chỉ dành cho Quản lý và HR nên mình không xem được.";
+
     private readonly ILlmChatClient _llm;
     private readonly IReadOnlyList<IAssistantTool> _tools;
     private readonly IAssistantStore _store;
@@ -163,7 +168,23 @@ public sealed class AssistantService
         var leaveTypes = await _hr.GetLeaveTypesAsync(ct);
         var messages = new List<LlmMessage> { LlmMessage.System(SystemPromptBuilder.Build(today, roles, leaveTypes)) };
         foreach (var h in history)
-            messages.Add(h.Role == "assistant" ? LlmMessage.Assistant(h.Content) : LlmMessage.User(h.Content));
+        {
+            if (h.Role != "assistant")
+            {
+                messages.Add(LlmMessage.User(h.Content));
+                continue;
+            }
+
+            // Cho mô hình thấy câu trả lời cũ cũng đến từ công cụ, để nó không bắt chước kiểu trả lời suông
+            var calls = TracedCalls(h.ToolTrace);
+            if (calls.Count > 0)
+            {
+                messages.Add(LlmMessage.Assistant(string.Empty, calls));
+                messages.AddRange(calls.Select(c => LlmMessage.Tool(c.Name, OldToolResult)));
+            }
+
+            messages.Add(LlmMessage.Assistant(h.Content));
+        }
         messages.Add(LlmMessage.User(text));
 
         var recentUserText = string.Join("\n", history.Where(h => h.Role == "user").TakeLast(2).Select(h => h.Content).Append(text));
@@ -171,17 +192,33 @@ public sealed class AssistantService
         var drafts = new List<AssistantDraft>();
         var trace = new JsonArray();
         var toolsUsed = new List<string>();
+        var facts = new List<AnswerFacts>();
         string? reply = null;
         var nudged = false;
+        var dataNudged = false;
+        // Câu hỏi số liệu: chỉ tin câu trả lời khi đã tra bằng công cụ
+        var wanted = DataQuestionDetector.ToolsFor(text);
+        var usable = wanted.Where(n => allowedTools.Any(t => t.Name == n)).ToList();
+
+        // Thử lại với ngữ cảnh GỌN: bỏ lịch sử (mô hình nhỏ bắt chước các câu trả lời chữ trước đó nên không chịu gọi công cụ)
+        // và bỏ luôn câu trả lời sai vừa rồi.
+        void RestartWith(string userPrompt)
+        {
+            messages.Clear();
+            messages.Add(LlmMessage.System(SystemPromptBuilder.Build(today, roles, leaveTypes)));
+            messages.Add(LlmMessage.User(userPrompt));
+        }
 
         for (var i = 0; i < _options.MaxToolIterations; i++)
         {
+            // Câu hỏi số liệu mà chưa tra gì: giữ lại phần chữ, không phát ra để tên / số bịa không hiện lên màn hình
+            var holdText = wanted.Count > 0 && toolsUsed.Count == 0;
             LlmResponse response;
             try
             {
                 response = emit is null
                     ? await _llm.ChatAsync(messages, toolDefs, ct)
-                    : await StreamTurnAsync(messages, toolDefs, emit, ct);
+                    : await StreamTurnAsync(messages, toolDefs, emit, holdText, ct);
             }
             catch (LlmUnavailableException ex)
             {
@@ -191,9 +228,38 @@ public sealed class AssistantService
 
             if (response.ToolCalls.Count == 0)
             {
+                if (wanted.Count > 0 && toolsUsed.Count == 0)
+                {
+                    if (usable.Count > 0)
+                    {
+                        if (!dataNudged)
+                        {
+                            dataNudged = true;
+                            _logger.LogWarning("Mô hình trả lời câu hỏi số liệu mà không gọi công cụ; gọi lại.");
+                            if (emit is not null) await emit(new ResetEvent());
+                            RestartWith(text + Environment.NewLine +
+                                $"(Hệ thống: hãy gọi công cụ {string.Join(" hoặc ", usable)} để lấy số liệu rồi mới trả lời; không dùng trí nhớ.)");
+                            continue;
+                        }
+
+                        reply = NoDataReply;
+                        break;
+                    }
+
+                    // Người hỏi không có quyền xem: trả lời cố định, không để mô hình tự kể tên ai
+                    if (wanted.Contains(DataQuestionDetector.AttritionAlerts))
+                    {
+                        reply = ManagerOnlyReply;
+                        break;
+                    }
+                }
+
                 // Mô hình nhỏ hay "nói đã tạo bản nháp" mà không gọi công cụ nào → người dùng bấm xác nhận cũng không có gì.
                 // Nhắc nó gọi đúng công cụ (một lần); nếu vẫn bịa thì thay bằng câu trả lời an toàn.
-                if (drafts.Count == 0 && !toolsUsed.Any(n => n.StartsWith("draft_", StringComparison.Ordinal))
+                // Câu tra cứu đã có số liệu (hoặc đang xem đơn chờ duyệt) thì không ép soạn đơn, chỉ lọc lời ở cuối
+                var lookupAnswered = toolsUsed.Contains(DataQuestionDetector.PendingRequests)
+                                     || (wanted.Count > 0 && toolsUsed.Count > 0 && !IsFormRequest(RelativeDateResolver.Normalize(text)));
+                if (drafts.Count == 0 && !lookupAnswered && !toolsUsed.Any(n => n.StartsWith("draft_", StringComparison.Ordinal))
                     && (ClaimsDraftOrSubmission(response.Content) || AskedBackDespiteComplete(text, response.Content, today)))
                 {
                     if (!nudged)
@@ -201,14 +267,11 @@ public sealed class AssistantService
                         nudged = true;
                         _logger.LogWarning("Mô hình chưa gọi công cụ nào dù người dùng đã nêu đủ ý định / báo đã tạo bản nháp; nhắc gọi lại.");
                         if (emit is not null) await emit(new ResetEvent());
-                        // Thử lại với ngữ cảnh GỌN: bỏ lịch sử (mô hình nhỏ bắt chước các câu trả lời chữ trước đó nên không chịu gọi công cụ)
-                        // và bỏ luôn câu trả lời sai vừa rồi; chỉ giữ lại các câu người dùng đã nói để còn hiểu "lý do giữ nguyên".
+                        // Giữ lại các câu người dùng đã nói để còn hiểu "lý do giữ nguyên"
                         var earlier = history.Where(h => h.Role == "user").TakeLast(2).Select(h => $"\"{h.Content}\"").ToList();
                         var retryPrompt = earlier.Count == 0 ? text : $"(Các câu người dùng đã nói trước đó: {string.Join("; ", earlier)}){Environment.NewLine}{text}";
-                        messages.Clear();
-                        messages.Add(LlmMessage.System(SystemPromptBuilder.Build(today, roles, leaveTypes)));
-                        messages.Add(LlmMessage.User(retryPrompt + Environment.NewLine +
-                            "(Hệ thống: hãy gọi đúng công cụ draft_* với thông tin người dùng đã nói; chỉ khi thiếu thông tin mới hỏi lại.)"));
+                        RestartWith(retryPrompt + Environment.NewLine +
+                            "(Hệ thống: hãy gọi đúng công cụ draft_* với thông tin người dùng đã nói; chỉ khi thiếu thông tin mới hỏi lại.)");
                         continue;
                     }
 
@@ -229,8 +292,9 @@ public sealed class AssistantService
             foreach (var call in response.ToolCalls)
             {
                 if (emit is not null) await emit(new ToolStartEvent(call.Name));
-                var (json, draft) = await ExecuteToolAsync(allowedTools, context, call, ct);
+                var (json, draft, found) = await ExecuteToolAsync(allowedTools, context, call, ct);
                 if (draft is not null) drafts.Add(draft);
+                if (found is not null) facts.Add(found);
                 toolsUsed.Add(call.Name);
                 trace.Add(new JsonObject { ["tool"] = call.Name, ["args"] = call.Arguments.DeepClone(), ["draft"] = draft?.Id.ToString() });
                 messages.Add(LlmMessage.Tool(call.Name, json));
@@ -245,6 +309,31 @@ public sealed class AssistantService
                 : "Xin lỗi, mình chưa xử lý được yêu cầu này. Bạn thử nói rõ hơn (ngày, ca, lý do) giúp mình nhé.";
         }
 
+        reply = ReplyCleaner.PlainText(reply);
+        // Chỉ tra cứu, không có bản nháp thì trên màn hình không có nút "Xác nhận" nào
+        if (drafts.Count == 0 && toolsUsed.Count > 0 && !toolsUsed.Any(n => n.StartsWith("draft_", StringComparison.Ordinal)))
+        {
+            var approving = toolsUsed.Contains(DataQuestionDetector.PendingRequests);
+            var (filtered, removed) = ReplyCleaner.WithoutConfirmButton(reply, approving);
+            if (removed)
+            {
+                if (approving)
+                    filtered = (filtered + Environment.NewLine + ReplyCleaner.ApprovalHint).Trim();
+                if (filtered.Length > 0) reply = filtered;
+            }
+
+            // Không phải đang liệt kê đơn chờ duyệt thì lời dẫn tới trang Duyệt đơn là thừa
+            if (!approving && ReplyCleaner.WithoutApprovalPointer(reply) is { Removed: true, Text.Length: > 0 } cleaned)
+                reply = cleaned.Text;
+
+            // Câu trả lời lệch số liệu vừa tra (sai ngày ca, sai đi muộn, thiếu tên) thì thay bằng câu do mã soạn
+            if (AnswerVerifier.Correction(reply, facts) is { } corrected)
+            {
+                _logger.LogWarning("Câu trả lời lệch số liệu đã tra; thay bằng câu do hệ thống soạn.");
+                reply = corrected;
+            }
+        }
+
         var now = _clock.Now;
         await _store.AddMessageAsync(conversation.Id, "user", text, null, Array.Empty<Guid>(), now, ct);
         await _store.AddMessageAsync(conversation.Id, "assistant", reply, trace.ToJsonString(), drafts.Select(d => d.Id).ToList(), now, ct);
@@ -254,6 +343,16 @@ public sealed class AssistantService
         return chat;
     }
 
+    private const string OldToolResult = "{\"note\":\"Kết quả cũ đã lược bỏ. Cần số liệu thì gọi lại công cụ.\"}";
+
+    private static List<LlmToolCall> TracedCalls(string? trace) =>
+        string.IsNullOrWhiteSpace(trace) || JsonNode.Parse(trace) is not JsonArray items
+            ? new List<LlmToolCall>()
+            : items.OfType<JsonObject>()
+                .Where(i => i["tool"] is not null)
+                .Select(i => new LlmToolCall(i["tool"]!.GetValue<string>(), i["args"]?.DeepClone() as JsonObject ?? new JsonObject()))
+                .ToList();
+
     /// <summary>
     /// Người dùng đã nêu ý định làm đơn kèm ngày cụ thể và lý do mà mô hình chỉ hỏi lại / hứa hẹn thay vì gọi công cụ
     /// (mô hình nhỏ hay làm vậy trong hội thoại nhiều lượt). Thiếu thông tin thật sự thì công cụ sẽ báo lỗi và mô hình hỏi đúng chỗ thiếu.
@@ -261,17 +360,23 @@ public sealed class AssistantService
     public static bool AskedBackDespiteComplete(string userText, string? reply, DateOnly today)
     {
         var u = RelativeDateResolver.Normalize(userText);
-        var wantsForm = u.Contains("xin nghi") || u.Contains("nghi phep") || u.Contains("doi ca") || u.Contains("lam them")
-                        || System.Text.RegularExpressions.Regex.IsMatch(u, @"ot") || u.Contains("giai trinh");
+        var wantsForm = IsFormRequest(u);
         // Đã nêu cả ngày lẫn lý do ("vì…", "do…", "để…", "lý do…") thì không còn gì để hỏi lại
-        var hasReason = System.Text.RegularExpressions.Regex.IsMatch(u, @"(vi|do|de|boi vi|ly do)");
+        var hasReason = System.Text.RegularExpressions.Regex.IsMatch(u, @"\b(vi|do|de|boi vi|ly do)\b");
         return wantsForm && hasReason && DateMentionExtractor.Extract(userText, today).Count > 0 && !string.IsNullOrWhiteSpace(reply);
     }
+
+    /// <summary>Câu (đã chuẩn hóa) có nhắc tới việc làm một loại đơn nào đó.</summary>
+    private static bool IsFormRequest(string u) =>
+        u.Contains("xin nghi") || u.Contains("nghi phep") || u.Contains("doi ca") || u.Contains("lam them")
+        || System.Text.RegularExpressions.Regex.IsMatch(u, @"\bot\b") || u.Contains("giai trinh");
 
     /// <summary>Câu trả lời khẳng định đã tạo bản nháp / đã gửi đơn (chỉ đáng tin khi có bản nháp thật).</summary>
     public static bool ClaimsDraftOrSubmission(string? content)
     {
-        var t = RelativeDateResolver.Normalize(content);
+        // Bỏ dấu ngoặc / dấu sao để bắt được cả: bấm nút "Xác nhận"
+        var t = RelativeDateResolver.Normalize(content?.Replace("\"", string.Empty).Replace("'", string.Empty)
+            .Replace("“", string.Empty).Replace("”", string.Empty).Replace("*", string.Empty));
         if (t.Length == 0) return false;
         return t.Contains("ban nhap") || t.Contains("nut xac nhan") || t.Contains("bam xac nhan")
                || t.Contains("da gui don") || t.Contains("da tao don") || t.Contains("da dang ky");
@@ -279,7 +384,8 @@ public sealed class AssistantService
 
     /// <summary>Một lượt gọi mô hình theo luồng: phát từng đoạn chữ ra ngoài, trả kết quả hoàn chỉnh của lượt.</summary>
     private async Task<LlmResponse> StreamTurnAsync(
-        IReadOnlyList<LlmMessage> messages, IReadOnlyList<LlmToolDefinition> tools, Func<AssistantEvent, ValueTask> emit, CancellationToken ct)
+        IReadOnlyList<LlmMessage> messages, IReadOnlyList<LlmToolDefinition> tools, Func<AssistantEvent, ValueTask> emit,
+        bool holdText, CancellationToken ct)
     {
         LlmResponse? completed = null;
         var streamedText = false;
@@ -287,7 +393,7 @@ public sealed class AssistantService
         {
             switch (ev)
             {
-                case LlmTextDelta delta:
+                case LlmTextDelta delta when !holdText:
                     streamedText = true;
                     await emit(new TextDeltaEvent(delta.Text));
                     break;
@@ -330,30 +436,30 @@ public sealed class AssistantService
         return result;
     }
 
-    private async Task<(string Json, AssistantDraft? Draft)> ExecuteToolAsync(
+    private async Task<(string Json, AssistantDraft? Draft, AnswerFacts? Facts)> ExecuteToolAsync(
         IReadOnlyList<IAssistantTool> allowed, ToolContext context, LlmToolCall call, CancellationToken ct)
     {
         var tool = allowed.FirstOrDefault(t => t.Name == call.Name);
         if (tool is null)
-            return (Error($"Công cụ '{call.Name}' không tồn tại hoặc bạn không có quyền dùng."), null);
+            return (Error($"Công cụ '{call.Name}' không tồn tại hoặc bạn không có quyền dùng."), null, null);
 
         try
         {
             var result = await tool.ExecuteAsync(context, call.Arguments, ct);
-            return (Serialize(result.Data), result.Draft);
+            return (Serialize(result.Data), result.Draft, result.Facts);
         }
         catch (ToolArgumentException ex)
         {
-            return (Error(ex.Message), null);
+            return (Error(ex.Message), null, null);
         }
         catch (AppException ex)
         {
-            return (Error(ex.Message), null);
+            return (Error(ex.Message), null, null);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _logger.LogError(ex, "Công cụ {Tool} lỗi", call.Name);
-            return (Error("Công cụ gặp lỗi tạm thời, hãy báo người dùng thử lại sau."), null);
+            return (Error("Công cụ gặp lỗi tạm thời, hãy báo người dùng thử lại sau."), null, null);
         }
     }
 

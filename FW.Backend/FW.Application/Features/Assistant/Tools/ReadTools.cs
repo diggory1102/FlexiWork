@@ -31,21 +31,26 @@ public sealed class GetMyScheduleTool : IAssistantTool
     {
         var from = ToolArgs.Date(args, "from_date") ?? ctx.Today;
         var to = ToolArgs.Date(args, "to_date") ?? from.AddDays(6);
+        // Người dùng hỏi trọn một tuần thì lấy đúng tuần đó, không tin khoảng ngày mô hình điền
+        if (DateMentionExtractor.WholeWeek(ctx.CurrentText, ctx.Today) is { } week) (from, to) = week;
+        // Người dùng nói ngày cụ thể ("chủ nhật tuần này") mà khoảng mô hình điền không chứa ngày nào trong đó: tra đúng ngày được hỏi
+        else if (DateMentionExtractor.Extract(ctx.CurrentText, ctx.Today) is { Count: > 0 } said && !said.Any(d => d >= from && d <= to))
+            (from, to) = (said.Min(), said.Max());
         if (to < from) throw new ToolArgumentException("to_date phải sau hoặc bằng from_date.");
         if (to.DayNumber - from.DayNumber + 1 > MaxSpanDays)
             throw new ToolArgumentException($"Chỉ xem tối đa {MaxSpanDays} ngày mỗi lần.");
 
         var shifts = await _hr.GetMyScheduleAsync(ctx.UserId, from, to, ct);
 
+        // Ngày ghi sẵn dd/MM/yyyy: mô hình nhỏ đổi từ yyyy-MM-dd sang hay ghi nhầm ngày
         var data = new JsonObject
         {
-            ["from"] = from.ToString("yyyy-MM-dd"),
-            ["to"] = to.ToString("yyyy-MM-dd"),
+            ["from"] = Vi.Date(from),
+            ["to"] = Vi.Date(to),
             ["count"] = shifts.Count,
             ["shifts"] = new JsonArray(shifts.OrderBy(s => s.Date).ThenBy(s => s.StartTime).Select(s => (JsonNode)new JsonObject
             {
-                ["date"] = s.Date.ToString("yyyy-MM-dd"),
-                ["weekday"] = Vi.Weekday(s.Date),
+                ["date"] = Vi.DateWithWeekday(s.Date),
                 ["shift"] = s.ShiftName,
                 ["part"] = ShiftPartClassifier.Label(ShiftPartClassifier.Classify(s.StartTime)),
                 ["start"] = Vi.Time(s.StartTime),
@@ -55,7 +60,7 @@ public sealed class GetMyScheduleTool : IAssistantTool
         };
         if (shifts.Count == 0)
             data["note"] = "Không có ca nào đã công bố trong khoảng này (có thể quản lý chưa công bố lịch).";
-        return new ToolResult(data);
+        return new ToolResult(data, Facts: new ScheduleFacts(from, to, shifts));
     }
 }
 
@@ -94,8 +99,9 @@ public sealed class GetMyTimesheetTool : IAssistantTool
             ["year"] = t.Year,
             ["actual_work_days"] = t.ActualWorkDays,
             ["standard_work_days"] = t.StandardWorkDays,
-            ["total_late_minutes"] = t.TotalLateMinutes,
-            ["total_early_leave_minutes"] = t.TotalEarlyMinutes,
+            // Viết thành câu: để số trần thì mô hình nhỏ có lúc nói "chưa đi muộn" dù số phút lớn hơn 0
+            ["late"] = t.TotalLateMinutes > 0 ? $"CÓ đi muộn, tổng {t.TotalLateMinutes} phút" : "không đi muộn",
+            ["early_leave"] = t.TotalEarlyMinutes > 0 ? $"CÓ về sớm, tổng {t.TotalEarlyMinutes} phút" : "không về sớm",
             ["overtime_hours"] = t.OvertimeHours,
             ["paid_leave_days"] = t.PaidLeaveDays,
             ["unpaid_leave_days"] = t.UnpaidLeaveDays,
@@ -106,7 +112,7 @@ public sealed class GetMyTimesheetTool : IAssistantTool
                     ? "Số liệu tạm tính tới hôm nay, chưa chốt — có thể thay đổi đến cuối tháng."
                     : "Số liệu tạm tính, chưa chốt.")
         };
-        return new ToolResult(data);
+        return new ToolResult(data, Facts: new TimesheetFacts(t));
     }
 }
 

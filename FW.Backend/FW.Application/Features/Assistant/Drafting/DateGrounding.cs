@@ -75,6 +75,23 @@ public static partial class DateMentionExtractor
         return set;
     }
 
+    /// <summary>
+    /// Người dùng hỏi trọn một tuần ("tuần sau em làm ca nào", "lịch cả tuần này") mà không nêu ngày cụ thể
+    /// → Thứ Hai đến Chủ nhật của tuần đó, ngược lại null. Mô hình nhỏ có lúc chỉ điền ngày Thứ Hai cho cả
+    /// from_date lẫn to_date rồi trả lời như đã xem cả tuần.
+    /// </summary>
+    public static (DateOnly From, DateOnly To)? WholeWeek(string? text, DateOnly today)
+    {
+        var s = RelativeDateResolver.Normalize(text);
+        var weeks = WeekPhraseRegex().Matches(s).Select(x => x.Value).Distinct().ToList();
+        // Nhiều tuần, một phần của tuần, khoảng kéo dài hoặc có ngày cụ thể: không can thiệp
+        if (weeks.Count != 1 || PartialOrLongerRegex().IsMatch(s) || Extract(text, today).Count > 0) return null;
+
+        RelativeDateResolver.TryParseWeek(weeks[0], out var offset);
+        var monday = RelativeDateResolver.StartOfWeek(today).AddDays(7 * offset);
+        return (monday, monday.AddDays(6));
+    }
+
     private static void TryAdd(HashSet<DateOnly> set, string d, string m, string y, DateOnly today)
     {
         if (!int.TryParse(d, out var day) || !int.TryParse(m, out var month)) return;
@@ -90,6 +107,9 @@ public static partial class DateMentionExtractor
 
     [GeneratedRegex(@"tuan (?:nay|sau|toi|truoc|qua)")]
     private static partial Regex WeekPhraseRegex();
+
+    [GeneratedRegex(@"\b(?:cuoi|dau|giua) tuan\b|\b(?:\d+|hai|ba|bon|may|vai|cac|nhung) tuan\b|\btu tuan\b|\btro di\b|\bden\b|\bthang\b")]
+    private static partial Regex PartialOrLongerRegex();
 
     [GeneratedRegex(@"\b(?<d>\d{1,2})\s*/\s*(?<m>\d{1,2})(?:\s*/\s*(?<y>\d{2,4}))?\b")]
     private static partial Regex SlashDateRegex();
