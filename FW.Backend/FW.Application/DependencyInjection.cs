@@ -54,6 +54,10 @@ public static class DependencyInjection
         services.AddScoped<ILeaveBalanceService, LeaveBalanceService>();
         services.AddScoped<IShiftTaskService, ShiftTaskService>();
         services.AddScoped<INotifier, Notifier>();
+        services.AddScoped<IPushTokenService, PushTokenService>();
+        services.AddScoped<IPushDeliveryService, PushDeliveryService>();
+        services.AddSingleton<IPushQueue, PushQueue>();
+        services.AddSingleton<PendingPushReceipts>();
         services.AddScoped<ITimesheetService, TimesheetService>();
         services.AddScoped<IPayrollConfigService, PayrollConfigService>();
         services.AddScoped<IPayrollService, PayrollService>();

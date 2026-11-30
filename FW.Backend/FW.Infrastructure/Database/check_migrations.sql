@@ -1,5 +1,5 @@
 -- =============================================================================
--- Kiểm tra CSDL đã chạy đủ migration 001 → 019 chưa. CHỈ ĐỌC: không tạo, sửa hay xóa gì.
+-- Kiểm tra CSDL đã chạy đủ migration 001 → 020 chưa. CHỈ ĐỌC: không tạo, sửa hay xóa gì.
 -- Chạy được trên MySQL 8 và TiDB. Cách chạy: docs/DEPLOY.md, mục "Khi cập nhật CSDL về sau".
 --
 -- Bảng 1: mỗi migration một dòng. "OK" = đủ bảng / cột / chỉ mục / khóa ngoại; "THIEU" = cột muc_thieu nêu thứ còn thiếu.
@@ -396,6 +396,16 @@ WITH expected AS (
     UNION ALL SELECT '019', 'fk', 'user_secondary_positions', 'position_id->positions', 'fk_secondary_position_position'
     UNION ALL SELECT '019', 'fk', 'user_secondary_positions', 'created_by->users', 'fk_secondary_position_creator'
     UNION ALL SELECT '019', 'column', 'schedules', 'position_id', 'position_id'
+    UNION ALL SELECT '020', 'table', 'user_push_tokens', 'user_push_tokens', 'user_push_tokens'
+    UNION ALL SELECT '020', 'column', 'user_push_tokens', 'id', 'id'
+    UNION ALL SELECT '020', 'column', 'user_push_tokens', 'user_id', 'user_id'
+    UNION ALL SELECT '020', 'column', 'user_push_tokens', 'token', 'token'
+    UNION ALL SELECT '020', 'column', 'user_push_tokens', 'session_stamp', 'session_stamp'
+    UNION ALL SELECT '020', 'column', 'user_push_tokens', 'last_registered_at', 'last_registered_at'
+    UNION ALL SELECT '020', 'column', 'user_push_tokens', 'created_at', 'created_at'
+    UNION ALL SELECT '020', 'unique', 'user_push_tokens', 'token', 'uq_push_token'
+    UNION ALL SELECT '020', 'index', 'user_push_tokens', 'user_id,last_registered_at', 'idx_push_token_user'
+    UNION ALL SELECT '020', 'fk', 'user_push_tokens', 'user_id->users', 'fk_push_token_user'
 ),
 actual AS (
     SELECT 'table' AS kind, LOWER(table_name) AS tbl, LOWER(table_name) AS obj

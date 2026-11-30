@@ -30,6 +30,7 @@ DROP TABLE IF EXISTS payroll_periods;
 DROP TABLE IF EXISTS user_allowances;
 DROP TABLE IF EXISTS allowances;
 DROP TABLE IF EXISTS monthly_timesheets;
+DROP TABLE IF EXISTS user_push_tokens;
 DROP TABLE IF EXISTS notifications;
 DROP TABLE IF EXISTS messages;
 DROP TABLE IF EXISTS conversation_members;
@@ -613,6 +614,19 @@ CREATE TABLE notifications (
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
     INDEX idx_notifications_user_read (user_id, is_read, created_at)
 ) ENGINE=InnoDB COMMENT='Thông báo hệ thống gửi đến người dùng';
+
+-- 7.5. Thiết bị nhận thông báo đẩy (User Push Tokens)
+CREATE TABLE user_push_tokens (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    token VARCHAR(255) CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT 'Mã Expo Push của thiết bị',
+    session_stamp VARCHAR(64) NOT NULL COMMENT 'Dấu phiên của lần đăng nhập đã đăng ký mã',
+    last_registered_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT 'Lần ứng dụng đăng ký gần nhất',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_push_token (token),
+    INDEX idx_push_token_user (user_id, last_registered_at),
+    CONSTRAINT fk_push_token_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB COMMENT='Thiết bị nhận thông báo đẩy';
 
 -- =============================================================================
 -- 8. NHÓM BẢNG TỔNG HỢP CÔNG & LƯƠNG THÁNG (MONTHLY TIMESHEETS)

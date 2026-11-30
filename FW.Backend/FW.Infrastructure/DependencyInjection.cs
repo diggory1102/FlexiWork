@@ -16,6 +16,7 @@ using FW.Infrastructure.Services.FaceRecognition;
 using FW.Infrastructure.Services.FaceRecognition.Onnx;
 using FW.Infrastructure.Services.Geocoding;
 using FW.Infrastructure.Services.Llm;
+using FW.Infrastructure.Services.Push;
 using FW.Infrastructure.Services.Storage;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -153,6 +154,7 @@ public static class DependencyInjection
         services.AddScoped<ILeaveBalanceAdjustmentRepository, LeaveBalanceAdjustmentRepository>();
         services.AddScoped<IShiftTaskRepository, ShiftTaskRepository>();
         services.AddScoped<INotificationRepository, NotificationRepository>();
+        services.AddScoped<IPushTokenRepository, PushTokenRepository>();
         services.AddScoped<IChatRepository, ChatRepository>();
         services.AddScoped<ITimesheetRepository, TimesheetRepository>();
         services.AddScoped<IAllowanceRepository, AllowanceRepository>();
@@ -185,6 +187,14 @@ public static class DependencyInjection
             }
         }).RemoveAllLoggers(); // khóa API nằm trong header, địa chỉ tunnel là bí mật: không để HttpClient ghi log
         services.AddHostedService<AttritionWeeklyJob>();
+
+        // 10. Thông báo đẩy khi ứng dụng đóng (Expo Push, migration 020)
+        services.AddHttpClient<IPushSender, ExpoPushSender>(client =>
+        {
+            client.BaseAddress = new Uri(ExpoPushSender.BaseAddress);
+            client.Timeout = TimeSpan.FromSeconds(15);
+        });
+        services.AddHostedService<PushDeliveryWorker>();
 
         return services;
     }

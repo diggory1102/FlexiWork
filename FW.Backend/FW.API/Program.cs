@@ -1,3 +1,4 @@
+using FW.Application.Features.Notifications;
 using FW.API.Extensions;
 using FW.API.Hubs;
 using FW.API.Middlewares;
@@ -52,7 +53,10 @@ builder.Services.AddSwaggerDocumentation();
 // 6. SignalR: NotificationHub (thông báo tức thì) và ChatHub (chat nội bộ)
 builder.Services.AddSingleton<SessionRevocationHubFilter>();
 builder.Services.AddSignalR(options => options.AddFilter<SessionRevocationHubFilter>());
-builder.Services.AddSingleton<INotificationPublisher, SignalRNotificationPublisher>();
+builder.Services.AddSingleton<SignalRNotificationPublisher>();
+// Mỗi thông báo đi hai đường: SignalR (ứng dụng đang mở) và thông báo đẩy (ứng dụng đã đóng)
+builder.Services.AddSingleton<INotificationPublisher>(sp =>
+    new PushNotificationPublisher(sp.GetRequiredService<SignalRNotificationPublisher>(), sp.GetRequiredService<IPushQueue>()));
 builder.Services.AddSingleton<IChatPublisher, SignalRChatPublisher>();
 
 var app = builder.Build();
