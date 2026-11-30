@@ -39,3 +39,8 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# Firebase (thông báo đẩy): repo công khai nên không commit; khóa tài khoản dịch vụ là bí mật
+google-services.json
+*firebase-adminsdk*.json
+*service-account*.json

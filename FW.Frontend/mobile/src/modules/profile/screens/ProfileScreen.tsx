@@ -6,16 +6,15 @@ import { Avatar } from '@/components/ui/Avatar';
 import { Badge, Card, Notice } from '@/components/ui/Feedback';
 import { TextField } from '@/components/ui/TextField';
 import { Button } from '@/components/ui/Button';
-import { useAuthStore } from '@/stores/authStore';
 import { confirmAction, notify } from '@/lib/dialog';
 import { employmentTypeLabels, formatDate, roleLabels, userStatusLabels } from '@/lib/format';
 import { colors, radius } from '@/theme';
 import { profileApi } from '@/services/profileApi';
+import { signOut } from '@/services/signOut';
 import { useProfile, type AvatarSource } from '../hooks/useProfile';
 
 /** Hồ sơ cá nhân: xem thông tin, đổi ảnh đại diện, sửa số điện thoại, đổi mật khẩu, đăng xuất. */
 export function ProfileScreen() {
-  const logout = useAuthStore((s) => s.logout);
   const vm = useProfile();
   const [phone, setPhone] = useState('');
   const [phoneMessage, setPhoneMessage] = useState<{ ok: boolean; message: string } | null>(null);
@@ -152,7 +151,7 @@ export function ProfileScreen() {
           label="Đăng xuất"
           danger
           divider
-          onPress={() => confirmAction('Đăng xuất', 'Bạn muốn đăng xuất khỏi FlexiWork trên thiết bị này?', 'Đăng xuất', logout, true)}
+          onPress={() => confirmAction('Đăng xuất', 'Bạn muốn đăng xuất khỏi FlexiWork trên thiết bị này?', 'Đăng xuất', () => void signOut(), true)}
         />
       </Card>
     </ScrollView>

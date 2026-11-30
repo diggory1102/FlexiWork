@@ -193,6 +193,21 @@ URL API của bản build nằm trong `FW.Frontend/mobile/eas.json` (`preview` v
 5. Khi xong, EAS in ra link tải; mở link trên điện thoại Android (hoặc quét mã QR), tải APK và cài (cho phép “cài từ nguồn không rõ” cho trình duyệt).
 6. **Thử trên máy thật:** Render ngủ sau ~15 phút nên lần đăng nhập đầu có thể mất ~50 giây (UptimeRobot ở Bước 6 giúp tránh). Cấp quyền **Camera**, **Vị trí chính xác** và bật dịch vụ vị trí (Android cần vị trí bật mới đọc được BSSID Wi-Fi). Đi qua: đăng nhập → đổi mật khẩu tạm → đăng ký khuôn mặt → chấm công → tạo đơn → chat có gửi ảnh → thông báo thời gian thực.
 
+### Thông báo đẩy khi app đóng (Task 5.10)
+Expo Push chuyển thông báo tới Firebase (FCM). Backend không cần cấu hình thêm biến nào; cần migration `020` và làm **một lần**:
+
+1. <https://console.firebase.google.com> → tạo dự án → thêm app Android với tên gói `vn.flexiwork.mobile` → tải `google-services.json` đặt vào `FW.Frontend/mobile/` (đã chặn trong `.gitignore`).
+2. Firebase **Project settings → Service accounts → Generate new private key**; tải file đó lên <https://expo.dev> → dự án → **Project settings → Credentials → Android** → mục **FCM V1 service account key**. File này là bí mật, không để trong thư mục dự án.
+3. Đưa `google-services.json` lên EAS để máy build dùng được:
+   ```powershell
+   cd FW.Frontend\mobile
+   eas env:create --name GOOGLE_SERVICES_JSON --type file --value .\google-services.json --visibility secret --environment preview
+   ```
+   Bản `production` thì chạy lại với `--environment production`. Đổi file Firebase thì dùng `eas env:update`.
+4. Build APK mới, cài, đăng nhập và **cho phép thông báo**. Đóng app rồi công bố một lịch từ Web: thông báo hiện trên thanh trạng thái, chạm vào mở màn Lịch ca.
+
+Không nhận được: xem Render → Logs dòng `Không đẩy được … thông báo` (`InvalidCredentials` = khóa FCM ở bước 2 sai hoặc chưa tải lên; lỗi giao có thể tới sau ~15 phút); kiểm tra quyền thông báo và chế độ tiết kiệm pin trên máy. Expo Go và máy không có dịch vụ Google không nhận được. Tin nhắn chat chưa đẩy.
+
 Lưu ý: mọi thay đổi mã của app (kể cả JS) đều cần build APK mới — dự án chưa cấu hình EAS Update. Mỗi tháng gói free có số lượt build giới hạn, nên chỉ build khi cần.
 
 ---
@@ -251,6 +266,7 @@ Bảng đầu: mỗi migration một dòng. `OK` là đủ; `THIEU` thì cột `
 | `017_attendance_attempts.sql` | Nhật ký mọi lượt bấm chấm công, kể cả bị từ chối (Task 6.5): bảng mới `attendance_attempts` (lớp chặn, khoảng cách GPS, điểm khuôn mặt, trạng thái Wi-Fi, thời gian xử lý). Chỉ tạo bảng mới, không đụng bảng cũ; chưa chạy thì chấm công vẫn bình thường nhưng không có số liệu thí nghiệm. **Chạy lại an toàn** | ☐ |
 | `018_ai_assistant_attrition.sql` | Trợ lý AI + cảnh báo nghỉ việc (Cấp 7): 4 bảng mới `assistant_conversations`, `assistant_messages` (hội thoại), `assistant_drafts` (bản nháp đơn chờ xác nhận), `attrition_risk_snapshots` (điểm nguy cơ theo tuần). Chỉ tạo bảng mới, không đụng bảng cũ; chưa chạy thì mọi chức năng khác vẫn bình thường nhưng trợ lý và cảnh báo sẽ báo lỗi. **Chạy lại an toàn** | ☐ |
 | `019_availability_position_staffing.sql` | Tự phân ca, bước 1 (Task 6.7): 4 bảng mới `availability_weeks`, `availability_slots` (lịch rảnh theo tuần), `shift_position_requirements` (định biên theo vị trí), `user_secondary_positions` (chức vụ kiêm nhiệm); cột `schedules.position_id` (vị trí đứng trong ca, NULL = chức vụ chính); 5 cài đặt hạn đăng ký và giới hạn phân ca (chỉ thêm khi chưa có). **Bắt buộc chạy trước khi push** — chưa chạy thì xếp lịch, chấm công, checklist và đổi ca đều lỗi 500 vì thiếu cột `schedules.position_id`. **Chạy lại an toàn.** Cuối file in `4`, `1`, `5` | ☐ |
+| `020_user_push_tokens.sql` | Thông báo đẩy khi ứng dụng đóng (Task 5.10): bảng mới `user_push_tokens` (mã Expo Push của từng điện thoại, gắn với phiên đăng nhập). **Bắt buộc chạy trước khi push** — chưa chạy thì đăng ký mã thiết bị lỗi 500. **Chạy lại an toàn.** Cuối file in `1` | ☐ |
 
 ## Xử lý sự cố
 

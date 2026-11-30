@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/Button';
 import { Notice } from '@/components/ui/Feedback';
 import { authApi } from '@/services/authApi';
 import { getErrorMessage } from '@/services/apiClient';
+import { signOut } from '@/services/signOut';
 import { useAuthStore } from '@/stores/authStore';
 import { validateNewPassword } from '@/lib/validation';
 import { notify } from '@/lib/dialog';
@@ -20,7 +21,6 @@ export function ChangePasswordScreen() {
   const forced = useAuthStore((s) => s.user?.mustChangePassword ?? false);
   const fullName = useAuthStore((s) => s.user?.fullName ?? '');
   const setSession = useAuthStore((s) => s.setSession);
-  const logout = useAuthStore((s) => s.logout);
 
   const [current, setCurrent] = useState('');
   const [password, setPassword] = useState('');
@@ -102,7 +102,7 @@ export function ChangePasswordScreen() {
           onSubmitEditing={submit}
         />
         <Button title="Lưu mật khẩu" onPress={submit} loading={loading} />
-        {forced && <Button title="Đăng xuất" variant="ghost" onPress={logout} disabled={loading} />}
+        {forced && <Button title="Đăng xuất" variant="ghost" onPress={() => void signOut()} disabled={loading} />}
       </View>
     </Screen>
   );

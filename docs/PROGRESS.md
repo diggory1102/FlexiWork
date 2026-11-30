@@ -265,8 +265,8 @@ flowchart TD
 > * `[Tùy chọn]`: chỉ thực hiện khi còn thời gian; có thể đưa vào "Hướng phát triển" (Chương 5).
 
 > **Tổng quan Tiến độ Hiện tại:**
-> * **Giai đoạn đang thực hiện:** CẤP BẬC 6 (Cấp 0–5 và 7 đã xong; còn Task 6.5 và phần viết khóa luận)
-> * **Tiến độ tổng thể:** `48 / 53` Nhiệm vụ hoàn thành (`91%`)
+> * **Giai đoạn đang thực hiện:** CẤP BẬC 6 (Cấp 0–4 và 7 đã xong; còn thử Task 5.10 trên máy thật, Task 6.5 và phần viết khóa luận)
+> * **Tiến độ tổng thể:** `48 / 54` Nhiệm vụ hoàn thành (`89%`)
 > * **Hành động tiếp theo:** **Task 6.5** (thực nghiệm trên thiết bị thật, gồm đo lại ngưỡng khuôn mặt bằng ảnh của nhóm — xem `docs/FACE_THRESHOLD.md`). Trước buổi báo cáo: bật UptimeRobot (xem Task 6.3). Việc nhỏ còn lại: kéo ghim trực tiếp trên bản đồ (Leaflet).
 
 ### Các quyết định cần chốt
@@ -471,7 +471,7 @@ flowchart TD
 
 ---
 
-### 📌 CẤP BẬC 5: Realtime, Bảng công, Bảng lương & Báo cáo `[9/9]`
+### 📌 CẤP BẬC 5: Realtime, Bảng công, Bảng lương & Báo cáo `[9/10]`
 > 🎯 **Demo:** Thông báo & chat tức thì giữa Web và Mobile; dashboard quân số realtime; chốt bảng công tháng → tính lương tạm tính → gửi phiếu lương; xuất Excel.
 
 - [x] **Task 5.1:** `NotificationHub` + bảng `notifications`: lưu và đẩy thông báo (kết quả duyệt đơn, lịch mới, check-in, task được giao); API danh sách, đánh dấu đã đọc.
@@ -529,6 +529,12 @@ flowchart TD
   - **Chat** (`/chat`, thay màn giữ chỗ cũ): danh sách phòng (1-1, nhóm chi nhánh, nhóm tự tạo) sắp theo hoạt động, số chưa đọc; **cuộc trò chuyện** nhận tin tức thì, cuộn lên tải tin cũ, gửi chữ / **ảnh**, chạm vào tin của mình để **thu hồi**, dòng phân cách ngày; **nhắn tin mới** (tìm danh bạ theo tên / mã); **tạo nhóm** (đặt tên + chọn nhiều người); **thông tin nhóm** (UC 7.2): quản trị nhóm đổi tên / thêm / xóa thành viên, ai cũng rời được nhóm tự tạo, nhóm chi nhánh chỉ xem. Không cần sửa backend.
   - **Bảng công của tôi** (`/timesheet`): chuyển tháng, số công thực tế / chuẩn, giờ làm, đi muộn / về sớm, tăng ca, vắng, nghỉ phép, vi phạm, tiền phạt, nhãn “Tạm tính” khi chưa chốt; chi tiết từng ca (giờ vào / ra, trạng thái, phạt) và tăng ca khi đã có bảng công lưu. **Phiếu lương** (`/payslips`): danh sách các kỳ đã chốt và chi tiết (thực nhận, lương cơ bản / đơn giá giờ, công, từng khoản theo nhóm: lương, phụ cấp, tăng ca, điều chỉnh, phạt).
   - Kiểm tra: `npm run typecheck` sạch; chạy thật trên bản web (khung iPhone, API local + CSDL `flexiwork_test`) bằng Playwright: chuông + huy hiệu, thông báo → mở phiếu lương → “Đọc tất cả”, bảng công tháng 11 / 10 / 9, phiếu lương, chat nhóm chi nhánh (gửi chữ, ảnh, thu hồi), tin quản lý tới tức thì trong phòng và dưới dạng banner ở danh sách, mở phòng từ banner, huy hiệu chưa đọc ở Trang chủ, tạo nhóm → đổi tên → thêm → xóa → rời. Đã sửa khi kiểm tra: rời nhóm không còn mở thêm một danh sách chat nữa; nút ở header không bị cắt mép. Chưa thử trên điện thoại thật (camera chụp ảnh gửi chat, thông báo khi app ở nền — chưa làm đẩy nền, ngoài phạm vi: không dùng Expo Push).
+- [ ] **Task 5.10:** Mobile (Android): thông báo đẩy khi ứng dụng đóng hoặc chạy nền (Expo Push).
+  - *Làm lại (30/11/2026):* trước đó đã loại khỏi phạm vi (17/11); đưa lại vì nhân viên đóng app thì không biết kịp lịch ca mới, đơn được duyệt. Chưa làm iOS.
+  - *Backend:* **migration `020_user_push_tokens.sql`**; API `PUT /api/notifications/push-token`, `POST /api/notifications/push-token/remove`; mọi thông báo qua `Notifier` được xếp vào hàng đợi trong bộ nhớ, tác vụ nền gửi qua Expo Push (không làm chậm công bố lịch / duyệt đơn) và hỏi kết quả giao sau 15 phút; bỏ mã của máy không còn nhận được. Mỗi người tối đa 10 máy; máy dùng chung thuộc người đăng nhập sau cùng. Đổi mật khẩu, khóa tài khoản, đổi chi nhánh / vai trò thì máy giữ phiên cũ không nhận nữa; phiên chỉ hết hạn (24 giờ) vẫn nhận.
+  - *Mobile:* `expo-notifications`; xin quyền, đăng ký mã sau khi đăng nhập, hủy khi đăng xuất; app đang mở thì chỉ hiện banner trong app; chạm thông báo mở đúng màn hình, kể cả khi app đã đóng.
+  - *Đã kiểm:* 51 unit test và 9 test tích hợp liên quan đạt; chạy API thật trên CSDL tạm với máy chủ Expo giả (đăng ký, công bố lịch, mã chết, đổi mật khẩu, đăng xuất); `npm run typecheck` sạch, `expo export --platform android` đóng gói được. **Chưa thử trên máy thật** (cần APK mới), chưa chạy migration trên TiDB.
+  - *Giới hạn:* hàng đợi và danh sách chờ kết quả giao nằm trong bộ nhớ, máy chủ khởi động lại thì phần chưa xử lý bị bỏ; tin nhắn chat chưa đẩy; máy không có dịch vụ Google không nhận được.
 
 ---
 
@@ -637,7 +643,6 @@ flowchart TD
 
 | Mục | Lý do bỏ |
 |---|---|
-| Task 5.10 — Push khi ứng dụng đóng (Expo Push) | Tùy chọn. Thông báo tức thì đã có bằng SignalR (UC 7.4) khi ứng dụng đang mở; push khi đóng cần tài khoản FCM / APNs và bản build riêng, tốn công mà không thêm UC nào |
 | Task 7.6 + UML UC 3.5 cũ — Đăng ký nguyện vọng ca | Tùy chọn, bỏ ngày 17/11 vì chấm điểm nguy cơ nghỉ việc (UC 10.3) đã đủ tín hiệu: đi muộn, xin nghỉ, vắng mặt, xin đổi ca. **29/11: làm lại dưới dạng đăng ký lịch rảnh phục vụ tự phân ca** (Task 6.7, UML thành 57 UC); điểm nguy cơ vẫn chưa dùng dữ liệu này |
 | Xuất PDF (QuestPDF) | Tùy chọn. Excel (.xlsx) đã đáp ứng nhu cầu kế toán / nhân sự và sửa được; PDF không thêm chức năng |
 | Chống giả mạo khuôn mặt (liveness), Task 6.2 | Tùy chọn. Đã có chấm công 3 lớp (GPS + Wi-Fi + khuôn mặt) và phát hiện trùng thiết bị; liveness cần mô hình / dữ liệu riêng |

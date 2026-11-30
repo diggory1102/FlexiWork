@@ -7,4 +7,7 @@ export const notificationApi = {
   unreadCount: () => api.get<{ count: number }>('/notifications/unread-count'),
   markRead: (id: number) => api.post<void>(`/notifications/${id}/read`),
   markAllRead: () => api.post<void>('/notifications/read-all'),
+  /** Mã Expo Push của máy này: đăng ký sau khi đăng nhập, hủy khi đăng xuất. */
+  registerPushToken: (token: string) => api.put<void>('/notifications/push-token', { token }),
+  removePushToken: (token: string) => api.post<void>('/notifications/push-token/remove', { token }),
 };

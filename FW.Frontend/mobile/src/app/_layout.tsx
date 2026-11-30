@@ -5,6 +5,7 @@ import { useAuthHydrated, useAuthStore } from '@/stores/authStore';
 import { useSessionGuard } from '@/hooks/useSessionGuard';
 import { RealtimeProvider } from '@/components/realtime/RealtimeProvider';
 import { InAppBanner } from '@/components/realtime/InAppBanner';
+import { PushNotificationsProvider } from '@/components/realtime/PushNotificationsProvider';
 import { colors } from '@/theme';
 
 // Giữ màn hình khởi động cho tới khi đọc xong phiên đăng nhập từ SecureStore
@@ -72,6 +73,7 @@ export default function RootLayout() {
         </Stack.Protected>
       </Stack>
       <RealtimeProvider />
+      <PushNotificationsProvider />
       <InAppBanner />
     </>
   );
