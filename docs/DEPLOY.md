@@ -10,7 +10,7 @@
 | App di động | **Expo EAS Build** | Free — làm ở Task 3.4 |
 | Nhận diện khuôn mặt (Face ID) | **Chạy ngay trong Backend** (ONNX Runtime + mô hình InsightFace buffalo_sc) | Không cần dịch vụ riêng — mô hình tự tải khi build Docker |
 | Giữ Backend luôn thức | **UptimeRobot** | Free — kiểm tra 5 phút/lần |
-| Tìm tọa độ chi nhánh | **Nominatim** (nút "Tìm theo địa chỉ") + **Geoapify** (ô "Tìm địa điểm" gợi ý khi gõ) | Free — Nominatim không cần đăng ký; Geoapify 3.000 yêu cầu/ngày, cần API key |
+| Tìm tọa độ chi nhánh | **Geoapify** (ô "Tìm vị trí" gợi ý khi gõ). Backend còn API tra theo địa chỉ bằng **Nominatim**, Web hiện không dùng | Free — Geoapify 3.000 yêu cầu/ngày, cần API key; Nominatim không cần đăng ký |
 | Trợ lý AI (chatbot) | **Ollama + Qwen2.5 7B chạy trên máy cá nhân**, nối ra Render qua **Cloudflare Tunnel** | Miễn phí — Render free không đủ RAM chạy mô hình nên mô hình ở máy bạn (Bước 8) |
 
 > **Phân bổ chức năng AI (đã chốt 15/11/2026):** Hugging Face Spaces không còn chạy được Docker miễn phí (cần gói PRO) → nhận diện khuôn mặt chạy **trong backend** bằng ONNX Runtime (đo với giới hạn của Render free 0,1 CPU / 512 MB: ~0,6–0,85 giây mỗi lần, backend dùng ~151 MB RAM). Chatbot do backend gọi Ollama (Qwen) chạy trên máy cá nhân. Chấm điểm nguy cơ nghỉ việc là tác vụ nền của backend. Render chỉ chạy **một** web service (750 giờ free/tháng ≈ đủ cho 1 service chạy 24/7).
@@ -126,7 +126,7 @@ Nhận diện khuôn mặt chạy ngay trong `flexiwork-api` bằng ONNX Runtime
 
 ## Bước 7b — Gợi ý địa điểm khi gõ (Geoapify) — tùy chọn
 
-Form chi nhánh (Web) có ô **Tìm địa điểm** gợi ý ngay khi gõ. Nominatim (dùng cho nút "Tìm theo địa chỉ") **cấm** dùng cho gợi ý khi gõ, nên phần này dùng **Geoapify** (dữ liệu OpenStreetMap, gói Free 3.000 yêu cầu/ngày, không cần thẻ). Chưa có key thì ô này báo "Chưa cấu hình", nút "Tìm theo địa chỉ" vẫn dùng được.
+Form chi nhánh (Web) có ô **Tìm vị trí** gợi ý ngay khi gõ. Nominatim (dùng cho API `GET /api/branches/geocode`) **cấm** dùng cho gợi ý khi gõ, nên phần này dùng **Geoapify** (dữ liệu OpenStreetMap, gói Free 3.000 yêu cầu/ngày, không cần thẻ). Chưa có key thì ô này báo "Chưa cấu hình"; vẫn đặt được tâm bằng cách nhập Vĩ độ / Kinh độ hoặc bấm "Vị trí hiện tại".
 
 1. Đăng ký <https://myprojects.geoapify.com> (đăng nhập bằng Google/GitHub được) → **Create a project** tên `flexiwork` → mở project → **API Keys**: copy key có sẵn.
 2. (Khuyến nghị) trong trang key, giới hạn **chỉ cho API "Geocoding / Address Autocomplete"**.

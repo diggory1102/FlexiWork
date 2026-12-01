@@ -69,7 +69,7 @@ public partial class AddressLookupService : IAddressLookupService
 
         if (!_suggestions.IsAvailable)
         {
-            throw new ExternalServiceException("Chưa cấu hình gợi ý địa điểm (Geoapify). Hãy dùng nút \"Tìm theo địa chỉ\" hoặc nhập tọa độ.");
+            throw new ExternalServiceException("Chưa cấu hình gợi ý địa điểm (Geoapify). Hãy nhập tọa độ hoặc dùng nút \"Vị trí hiện tại\".");
         }
 
         var results = (await _suggestions.SuggestAsync(query, lat, lng, MaxSuggestions, cancellationToken))

@@ -56,7 +56,7 @@ public class GeoapifyPlaceSuggestionService : IPlaceSuggestionService
             }
             if (response.StatusCode == HttpStatusCode.TooManyRequests)
             {
-                throw new ExternalServiceException("Đã dùng hết lượt gợi ý địa điểm miễn phí hôm nay. Hãy dùng nút \"Tìm theo địa chỉ\" hoặc nhập tọa độ.");
+                throw new ExternalServiceException("Đã dùng hết lượt gợi ý địa điểm miễn phí hôm nay. Hãy nhập tọa độ hoặc dùng nút \"Vị trí hiện tại\".");
             }
             response.EnsureSuccessStatusCode();
             body = await response.Content.ReadFromJsonAsync<GeoapifyResponse>(cancellationToken);

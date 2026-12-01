@@ -24,7 +24,7 @@ public class GeocodingSettings
     /// <summary>
     /// API key Geoapify (gói miễn phí 3.000 yêu cầu/ngày) cho ô gợi ý địa điểm khi gõ — Nominatim cấm dùng cho gợi ý khi gõ.
     /// Chỉ đặt qua biến môi trường <c>Geocoding__GeoapifyApiKey</c> hoặc appsettings.Development.json (không commit).
-    /// Để trống thì ô gợi ý báo chưa cấu hình, nút "Tìm theo địa chỉ" (Nominatim) vẫn dùng được.
+    /// Để trống thì ô gợi ý báo chưa cấu hình; Web vẫn đặt được tâm bằng cách nhập tọa độ hoặc bấm "Vị trí hiện tại".
     /// </summary>
     public string? GeoapifyApiKey { get; set; }
 
