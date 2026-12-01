@@ -57,7 +57,15 @@ function GeofenceMapPreview({ latitude, longitude }: { latitude: number; longitu
         style={{ width: '100%', height: 240, border: 0, borderRadius: 8, display: 'block', pointerEvents: 'none' }}
       />
       <Text type="supporting" size="sm">
-        © OpenStreetMap · Gợi ý vị trí: Geoapify ·{' '}
+        Powered by{' '}
+        <Link href="https://www.geoapify.com/" target="_blank" rel="noreferrer">
+          Geoapify
+        </Link>{' '}
+        · ©{' '}
+        <Link href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
+          OpenStreetMap
+        </Link>{' '}
+        contributors ·{' '}
         <Link href={`https://www.google.com/maps?q=${latitude},${longitude}`} target="_blank" rel="noreferrer">
           Mở Google Maps
         </Link>
