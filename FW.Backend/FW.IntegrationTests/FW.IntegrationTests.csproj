@@ -22,6 +22,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\FW.API\FW.API.csproj" />
     <ProjectReference Include="..\FW.Infrastructure\FW.Infrastructure.csproj" />
   </ItemGroup>
 

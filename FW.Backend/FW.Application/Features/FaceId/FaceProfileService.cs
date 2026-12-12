@@ -3,7 +3,9 @@ using FW.Application.Common.Interfaces;
 using FW.Application.Common.Interfaces.Persistence;
 using FW.Application.Common.Security;
 using FW.Application.Common.Settings;
+using FW.Application.Features.Users;
 using FW.Domain.Entities;
+using FW.Domain.Enums;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -130,6 +132,11 @@ public class FaceProfileService : IFaceProfileService
     public async Task ResetAsync(int userId, CancellationToken cancellationToken = default)
     {
         await EnsureManageableAsync(userId, cancellationToken);
+        var roles = await _users.GetRoleNamesAsync(userId, cancellationToken);
+        // Branch managers may reset employees only; other targets follow account management rules.
+        if (!_currentUser.IsBranchManager() || roles.Count != 1 || !roles.Contains(RoleNames.Employee))
+            UserManagementRules.EnsureCanManage(_currentUser, userId, roles);
+
         var profile = await _profiles.GetByUserIdAsync(userId, cancellationToken)
                       ?? throw new BadRequestException("Nhân viên chưa đăng ký khuôn mặt.");
 

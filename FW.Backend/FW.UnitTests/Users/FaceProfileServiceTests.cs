@@ -105,6 +105,66 @@ public class FaceProfileServiceTests
     private static Task<FaceProfileStatusDto> Register(FaceProfileService service, string type = "image/jpeg", long length = 1000) =>
         service.RegisterMineAsync(new MemoryStream(new byte[16]), "selfie.jpg", type, length);
 
+    [Theory]
+    [InlineData(RoleNames.Hr, RoleNames.Admin)]
+    [InlineData(RoleNames.Hr, RoleNames.Employee, RoleNames.Admin)]
+    [InlineData(RoleNames.Manager, RoleNames.Admin)]
+    [InlineData(RoleNames.Manager, RoleNames.Hr)]
+    [InlineData(RoleNames.Manager, RoleNames.Manager)]
+    [InlineData(RoleNames.Manager, RoleNames.Employee, RoleNames.Admin)]
+    [InlineData(RoleNames.Manager, RoleNames.Employee, RoleNames.Manager)]
+    [InlineData(RoleNames.Manager)]
+    public async Task ResetAuthorization_rejects_protected_roles_without_deleting_data(string actorRole, params string[] targetRoles)
+    {
+        _users.Roles[_employee.Id] = targetRoles.ToList();
+        await Register(AsEmployee());
+        var profile = _profiles.Items[_employee.Id];
+        var actor = new FakeCurrentUser(1, actorRole) { UserId = 100 };
+
+        var error = await Assert.ThrowsAsync<ForbiddenException>(() => Service(actor).ResetAsync(_employee.Id));
+
+        Assert.Equal(System.Net.HttpStatusCode.Forbidden, error.StatusCode);
+        Assert.Equal("Bạn không có quyền quản lý tài khoản này.", error.Message);
+        Assert.Same(profile, _profiles.Items[_employee.Id]);
+        Assert.Empty(_storage.Deleted);
+    }
+
+    [Theory]
+    [InlineData(RoleNames.Admin, RoleNames.Admin, 2)]
+    [InlineData(RoleNames.Admin, RoleNames.Employee, 2)]
+    [InlineData(RoleNames.Hr, RoleNames.Employee, 2)]
+    [InlineData(RoleNames.Hr, RoleNames.Manager, 2)]
+    [InlineData(RoleNames.Manager, RoleNames.Employee, 1)]
+    public async Task ResetAuthorization_allows_manageable_accounts_and_deletes_data(string actorRole, string targetRole, int targetBranchId)
+    {
+        _employee.BranchId = targetBranchId;
+        _users.Roles[_employee.Id] = new() { targetRole };
+        await Register(AsEmployee());
+        var actor = new FakeCurrentUser(1, actorRole) { UserId = 100 };
+
+        await Service(actor).ResetAsync(_employee.Id);
+
+        Assert.Empty(_profiles.Items);
+        Assert.Equal(new[] { "flexiwork/faces/1" }, _storage.Deleted);
+    }
+
+    [Theory]
+    [InlineData(1, 2)]
+    [InlineData(1, null)]
+    [InlineData(null, 1)]
+    public async Task ResetAuthorization_rejects_employees_outside_managers_branch_without_deleting_data(int? actorBranchId, int? targetBranchId)
+    {
+        _employee.BranchId = targetBranchId;
+        await Register(AsEmployee());
+        var profile = _profiles.Items[_employee.Id];
+        var actor = new FakeCurrentUser(actorBranchId, RoleNames.Manager) { UserId = 100 };
+
+        await Assert.ThrowsAsync<ForbiddenException>(() => Service(actor).ResetAsync(_employee.Id));
+
+        Assert.Same(profile, _profiles.Items[_employee.Id]);
+        Assert.Empty(_storage.Deleted);
+    }
+
     [Fact]
     public async Task Employee_registers_once_and_cannot_replace_the_face_alone()
     {
