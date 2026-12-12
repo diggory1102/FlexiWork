@@ -29,7 +29,10 @@
         "android.permission.ACCESS_COARSE_LOCATION",
         "android.permission.ACCESS_FINE_LOCATION"
       ],
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "runtimeVersion": {
+        "policy": "appVersion"
+      }
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -91,6 +94,9 @@
         "projectId": "d0f64e4b-5880-4678-9879-ed059c8e7d00"
       }
     },
-    "owner": "diggory1102"
+    "owner": "diggory1102",
+    "updates": {
+      "url": "https://u.expo.dev/d0f64e4b-5880-4678-9879-ed059c8e7d00"
+    }
   }
 }

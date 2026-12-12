@@ -208,7 +208,23 @@ Expo Push chuyển thông báo tới Firebase (FCM). Backend không cần cấu 
 
 Không nhận được: xem Render → Logs dòng `Không đẩy được … thông báo` (`InvalidCredentials` = khóa FCM ở bước 2 sai hoặc chưa tải lên; lỗi giao có thể tới sau ~15 phút); kiểm tra quyền thông báo và chế độ tiết kiệm pin trên máy. Expo Go và máy không có dịch vụ Google không nhận được. Tin nhắn chat chưa đẩy.
 
-Lưu ý: mọi thay đổi mã của app (kể cả JS) đều cần build APK mới — dự án chưa cấu hình EAS Update. Mỗi tháng gói free có số lượt build giới hạn, nên chỉ build khi cần.
+### Cập nhật app qua mạng (EAS Update)
+Đã cấu hình (12/12/2026): `expo-updates`, `updates.url` và `runtimeVersion` (`policy: appVersion`) trong `app.json`, kênh `preview` / `production` trong `eas.json`. Chỉ APK build **sau** khi cấu hình mới nhận được cập nhật; APK cũ phải cài lại một lần.
+
+1. **Một lần:** đưa địa chỉ API lên môi trường EAS. Khối `env` trong `eas.json` chỉ dùng khi build, `eas update` không đọc; thiếu bước này thì bản cập nhật lấy giá trị trong `.env.local` (thường là IP máy dev):
+   ```powershell
+   eas env:create --name EXPO_PUBLIC_API_BASE_URL --value https://flexiwork-api.onrender.com/api --visibility plaintext --environment preview
+   eas env:create --name EXPO_PUBLIC_HUB_BASE_URL --value https://flexiwork-api.onrender.com/hubs --visibility plaintext --environment preview
+   ```
+2. **Mỗi lần sửa mã JS/TS** (màn hình, logic, chữ, ảnh trong `assets`):
+   ```powershell
+   cd FW.Frontend\mobile
+   eas update --channel preview --environment preview --platform android --message "mô tả ngắn"
+   ```
+   Điện thoại tải bản mới ở lần mở app kế tiếp và áp dụng ở lần mở sau nữa (tắt hẳn app rồi mở lại hai lần).
+3. **Vẫn phải build APK mới** khi: thêm / nâng thư viện có mã native (`npx expo install …`, nâng Expo SDK), đổi quyền, plugin hay cấu hình native trong `app.json` / `app.config.js`, đổi `google-services.json`. Khi đó **tăng `version` trong `app.json`** (vd `1.0.0` → `1.0.1`) trước khi build, để bản cập nhật JS mới không bị gửi tới APK cũ không tương thích.
+
+Gói free có giới hạn số lượt build và số người dùng nhận cập nhật mỗi tháng (đủ cho demo).
 
 ---
 

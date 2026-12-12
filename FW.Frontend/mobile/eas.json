@@ -13,7 +13,8 @@
       "env": {
         "EXPO_PUBLIC_API_BASE_URL": "https://flexiwork-api.onrender.com/api",
         "EXPO_PUBLIC_HUB_BASE_URL": "https://flexiwork-api.onrender.com/hubs"
-      }
+      },
+      "channel": "preview"
     },
     "production": {
       "autoIncrement": true,
@@ -21,7 +22,8 @@
       "env": {
         "EXPO_PUBLIC_API_BASE_URL": "https://flexiwork-api.onrender.com/api",
         "EXPO_PUBLIC_HUB_BASE_URL": "https://flexiwork-api.onrender.com/hubs"
-      }
+      },
+      "channel": "production"
     }
   },
   "submit": {
