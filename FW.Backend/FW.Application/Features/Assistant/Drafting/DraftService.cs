@@ -74,7 +74,7 @@ public sealed class DraftService
                 $"Ngày {Vi.Date(req.StartDate)} đã qua (hôm nay là {Vi.DateWithWeekday(today)}). Chỉ tạo đơn từ hôm nay trở đi.");
         if (req.EndDate < req.StartDate)
             return DraftBuildResult.Fail("invalid_range", "Ngày kết thúc đứng trước ngày bắt đầu.");
-        if (req.EndDate.DayNumber - req.StartDate.DayNumber + 1 > _options.MaxLeaveSpanDays)
+        if (RequestRules.LeaveDays(req.StartDate, req.EndDate) > _options.MaxLeaveSpanDays)
             return DraftBuildResult.Fail("range_too_long", $"Một đơn chỉ nghỉ tối đa {_options.MaxLeaveSpanDays} ngày liên tiếp.");
 
         var types = await _hr.GetLeaveTypesAsync(ct);

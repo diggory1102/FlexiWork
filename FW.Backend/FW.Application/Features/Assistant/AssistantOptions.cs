@@ -3,6 +3,7 @@ using FW.Application.Common;
 using FW.Application.Common.Exceptions;
 using FW.Application.Common.Interfaces;
 using FW.Domain.Enums;
+using FW.Domain.Services;
 
 namespace FW.Application.Features.Assistant;
 
@@ -28,5 +29,5 @@ public sealed class AssistantOptions
     public int MaxToolResultChars { get; set; } = 6000;
 
     /// <summary>Số ngày tối đa một đơn nghỉ được trải dài.</summary>
-    public int MaxLeaveSpanDays { get; set; } = 31;
+    public int MaxLeaveSpanDays => RequestRules.MaxLeaveDays;
 }
