@@ -40,6 +40,13 @@ public sealed class AttritionDataSource : SessionStore, IAttritionDataSource
         public string Category { get; set; } = string.Empty;
     }
 
+    private sealed class AvailabilityRow
+    {
+        public int UserId { get; set; }
+        public DateTime WeekStart { get; set; }
+        public int Slots { get; set; }
+    }
+
     public async Task<IReadOnlyList<EmployeeActivity>> GetActivitiesAsync(DateOnly from, DateOnly toExclusive, CancellationToken ct = default)
     {
         var f = from.ToDateTime(TimeOnly.MinValue);
@@ -63,6 +70,15 @@ public sealed class AttritionDataSource : SessionStore, IAttritionDataSource
             FROM `leave_requests` lr JOIN `leave_types` lt ON lt.`id` = lr.`leave_type_id`
             WHERE lr.`is_deleted` = 0 AND lr.`status` NOT IN ('rejected', 'cancelled', 'peer_declined')
               AND lr.`created_at` >= @f AND lr.`created_at` < @t
+            """, new { f, t }, ct)).ToLookup(r => r.UserId);
+
+        var availabilityRows = (await QueryAsync<AvailabilityRow>(
+            """
+            SELECT aw.`user_id` AS UserId, aw.`week_start` AS WeekStart, COUNT(s.`week_id`) AS Slots
+            FROM `availability_weeks` aw
+            LEFT JOIN `availability_slots` s ON s.`week_id` = aw.`id`
+            WHERE aw.`week_start` >= @f AND aw.`week_start` < @t
+            GROUP BY aw.`user_id`, aw.`week_start`
             """, new { f, t }, ct)).ToLookup(r => r.UserId);
 
         return employees.Select(e =>
@@ -93,9 +109,27 @@ public sealed class AttritionDataSource : SessionStore, IAttritionDataSource
                 .Select(r => new RequestRecord(DateOnly.FromDateTime(r.CreatedAt), ToKind(r.Category), r.DurationDays))
                 .ToList();
 
-            // Hệ thống không có bảng đăng ký nguyện vọng ca (UC 3.5) → bỏ tín hiệu "giảm đăng ký ca" (bộ chấm tự bỏ qua khi null)
-            return new EmployeeActivity(e.UserId, e.Name, e.BranchId, shifts, requests, null);
+            var availability = MapAvailabilityWindow(availabilityRows[e.UserId]
+                .Select(r => new AvailabilityRecord(DateOnly.FromDateTime(r.WeekStart), r.Slots)), from, toExclusive);
+            return new EmployeeActivity(e.UserId, e.Name, e.BranchId, shifts, requests, availability);
         }).ToList();
+    }
+
+    internal static IReadOnlyList<AvailabilityRecord>? MapAvailabilityWindow(
+        IEnumerable<AvailabilityRecord> records, DateOnly from, DateOnly toExclusive)
+    {
+        var weeks = records.Where(r => r.WeekStart >= from && r.WeekStart < toExclusive)
+            .OrderBy(r => r.WeekStart).ToList();
+        if (weeks.Count == 0) return null;
+
+        // Scorer chia cho toàn bộ số tuần trong mỗi cửa sổ. Chưa nộp là thiếu dữ liệu,
+        // không phải 0 ca; chỉ tuần đã nộp rỗng mới được tính là 0.
+        var index = 0;
+        for (var week = from; week < toExclusive; week = week.AddDays(7), index++)
+        {
+            if (index >= weeks.Count || weeks[index].WeekStart != week) return null;
+        }
+        return weeks;
     }
 
     private static RequestKind ToKind(string category) => category switch

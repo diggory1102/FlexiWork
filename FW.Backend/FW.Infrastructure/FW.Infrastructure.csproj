@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\FW.Application\FW.Application.csproj" />
+    <InternalsVisibleTo Include="FW.UnitTests" />
   </ItemGroup>
 
   <ItemGroup>
