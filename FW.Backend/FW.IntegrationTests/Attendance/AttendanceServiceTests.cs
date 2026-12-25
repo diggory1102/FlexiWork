@@ -422,6 +422,27 @@ public class AttendanceServiceTests
     }
 
     [SkippableFact]
+    public async Task Check_out_exactly_at_the_deadline_is_accepted()
+    {
+        Skip.IfNot(_db.IsAvailable, _db.SkipReason);
+        var ctx = await SetupAsync(new DateTime(2032, 4, 16));
+        await using var _ = ctx.Session;
+        var service = ctx.Service();
+
+        ctx.Clock.Now = ctx.At(8);
+        var checkIn = await CheckIn(service, AtBranch());
+
+        // Hạn check-out = 17:00 + 240 phút = 21:00, đúng phút cuối vẫn được nhận
+        ctx.Clock.Now = ctx.At(21);
+        var checkOut = await CheckOut(service, AtBranch());
+        Assert.Equal(AttendanceStatus.Valid, checkOut.Status);
+
+        var log = await new AttendanceLogRepository(ctx.Session).GetByIdAsync(checkIn.LogId);
+        Assert.Equal(ctx.At(21), log!.CheckoutTime);
+        Assert.Equal(ScheduleStatus.Completed, (await new ScheduleRepository(ctx.Session).GetByIdAsync(ctx.Schedule.Id))!.Status);
+    }
+
+    [SkippableFact]
     public async Task Check_out_after_the_deadline_is_refused()
     {
         Skip.IfNot(_db.IsAvailable, _db.SkipReason);

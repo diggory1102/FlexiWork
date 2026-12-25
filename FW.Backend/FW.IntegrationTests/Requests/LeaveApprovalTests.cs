@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using FW.Application.Common.Exceptions;
 using FW.Application.Common.Interfaces;
 using FW.Application.Features.Requests;
@@ -21,8 +22,9 @@ public partial class LeaveRequestServiceTests
     private static readonly TestUser Manager1 = new(ManagerId, Branch1, RoleNames.Manager);
     private static readonly TestUser Hr = new(HrId, null, RoleNames.Hr);
 
-    private static LeaveApprovalService Approval(DbSession s, ICurrentUserService user, RecordingNotifier? notes = null) => new(
-        new LeaveRequestRepository(s), notes ?? new RecordingNotifier(), new TimesheetGuard(new TimesheetRepository(s)), new LeaveBalanceRepository(s), new ScheduleRepository(s), new AttendanceLogRepository(s),
+    private static LeaveApprovalService Approval(DbSession s, ICurrentUserService user, RecordingNotifier? notes = null,
+        ITimesheetGuard? guard = null) => new(
+        new LeaveRequestRepository(s), notes ?? new RecordingNotifier(), guard ?? new TimesheetGuard(new TimesheetRepository(s)), new LeaveBalanceRepository(s), new ScheduleRepository(s), new AttendanceLogRepository(s),
         new SystemSettingRepository(s), Checker(s), s, user, new FixedClock(), NullLogger<LeaveApprovalService>.Instance);
 
     private static LeaveBalanceService Balances(DbSession s, ICurrentUserService user) => new(
@@ -116,6 +118,59 @@ public partial class LeaveRequestServiceTests
         var byHr = await Approval(s, Hr).ReviewAsync(own.Id, Approve());
         Assert.Equal(RequestStatus.Approved, byHr.Request.Status);
         Assert.DoesNotContain("trừ", byHr.Message); // nghỉ ốm không trừ phép năm
+    }
+
+    /// <summary>Giữ mỗi lượt duyệt lại cho tới khi đủ hai lượt đã đọc đơn ở trạng thái chờ duyệt.</summary>
+    private sealed class MeetingGuard(ITimesheetGuard inner, TaskCompletionSource bothArrived, StrongBox<int> arrivals) : ITimesheetGuard
+    {
+        public async Task EnsureEditableAsync(int userId, DateTime fromDate, DateTime toDate, CancellationToken cancellationToken = default)
+        {
+            await inner.EnsureEditableAsync(userId, fromDate, toDate, cancellationToken);
+            if (Interlocked.Increment(ref arrivals.Value) == 2) bothArrived.SetResult();
+            // Chỉ để test không treo nếu lượt kia không bao giờ tới
+            await bothArrived.Task.WaitAsync(TimeSpan.FromSeconds(30), cancellationToken);
+        }
+    }
+
+    [SkippableFact]
+    public async Task Concurrent_approvals_of_one_leave_request_deduct_the_balance_once()
+    {
+        Skip.IfNot(_db.IsAvailable, _db.SkipReason);
+        await using var setup = _db.CreateSession();
+        var employee = await NewEmployeeAsync(setup);
+        var morning = await NewShiftAsync(setup, 8, 12);
+        var day1 = await NewScheduleAsync(setup, employee, morning, Day.AddDays(80));
+        var day2 = await NewScheduleAsync(setup, employee, morning, Day.AddDays(81));
+        await new LeaveBalanceRepository(setup).EnsureExistsAsync(employee.Id, 2034, 12);
+        var request = await As(setup, employee).CreateAsync(Leave(AnnualLeave, Day.AddDays(80), Day.AddDays(81)), null);
+
+        var bothArrived = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var arrivals = new StrongBox<int>();
+        async Task<(int Reviewer, RecordingNotifier Notes, Exception? Error)> TryApproveAsync(TestUser reviewer)
+        {
+            await using var s = _db.CreateSession();
+            var notes = new RecordingNotifier();
+            var guard = new MeetingGuard(new TimesheetGuard(new TimesheetRepository(s)), bothArrived, arrivals);
+            var error = await Record.ExceptionAsync(() => Approval(s, reviewer, notes, guard).ReviewAsync(request.Id, Approve()));
+            return (reviewer.UserId!.Value, notes, error);
+        }
+
+        var results = await Task.WhenAll(Task.Run(() => TryApproveAsync(Hr)), Task.Run(() => TryApproveAsync(Manager1)));
+
+        Assert.Equal(2, arrivals.Value);
+        var winner = Assert.Single(results, r => r.Error is null);
+        var loser = Assert.Single(results, r => r.Error is not null);
+        Assert.Contains("Đơn vừa được người khác xử lý", Assert.IsType<BadRequestException>(loser.Error).Message);
+
+        await using var check = _db.CreateSession();
+        var balance = (await new LeaveBalanceRepository(check).GetByUserAndYearAsync(employee.Id, 2034))!;
+        Assert.Equal((12m, 2m, 10m), (balance.TotalDays, balance.UsedDays, balance.RemainingDays));
+        Assert.Equal(ScheduleStatus.OnLeave, (await ReloadAsync(check, day1)).Status);
+        Assert.Equal(ScheduleStatus.OnLeave, (await ReloadAsync(check, day2)).Status);
+        var saved = await As(check, employee).GetByIdAsync(request.Id);
+        Assert.Equal((RequestStatus.Approved, (int?)winner.Reviewer), (saved.Status, saved.ApprovedBy));
+        Assert.Equal(NotificationType.LeaveApproval, Assert.Single(winner.Notes.Items).Type);
+        Assert.Empty(loser.Notes.Items);
     }
 
     // ------------------------------------------------------------------ Đổi ca
