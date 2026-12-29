@@ -93,9 +93,9 @@ public static class RequestRules
 
     // ------------------------------------------------------------------ Giải trình
 
-    /// <summary>Lượt chấm công có điều cần giải trình: đi muộn, về sớm hoặc đang chờ duyệt.</summary>
+    /// <summary>Lượt chấm công có điều cần giải trình: đi muộn, về sớm, đang chờ duyệt hoặc đã bị từ chối.</summary>
     public static bool NeedsExplanation(AttendanceLog log) =>
-        log.LateMinutes > 0 || log.EarlyMinutes > 0 || log.Status == AttendanceStatus.PendingApproval;
+        log.LateMinutes > 0 || log.EarlyMinutes > 0 || log.Status is AttendanceStatus.PendingApproval or AttendanceStatus.Invalid;
 
     public static string? ValidateExplanation(AttendanceLog log, DateOnly today)
     {

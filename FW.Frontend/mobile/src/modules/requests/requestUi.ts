@@ -12,7 +12,7 @@ export const categoryInfo: Record<RequestCategory, { label: string; icon: IconNa
   leave: { label: 'Nghỉ', icon: 'airplane-outline', tint: hues.blue, hint: 'Nghỉ phép, nghỉ ốm, việc riêng — theo ngày' },
   shift_swap: { label: 'Đổi ca', icon: 'swap-horizontal-outline', tint: hues.brown, hint: 'Đổi ca với đồng nghiệp hoặc nhờ làm thay' },
   overtime: { label: 'Làm thêm giờ', icon: 'time-outline', tint: hues.orange, hint: 'Đăng ký OT ngoài giờ ca đã xếp' },
-  explanation: { label: 'Giải trình', icon: 'chatbox-ellipses-outline', tint: hues.green, hint: 'Giải trình đi muộn, về sớm hoặc lượt chấm công chờ duyệt' },
+  explanation: { label: 'Giải trình', icon: 'chatbox-ellipses-outline', tint: hues.green, hint: 'Giải trình đi muộn, về sớm hoặc lượt chấm công chờ duyệt, bị từ chối' },
 };
 
 export const statusBadges: Record<RequestStatus, { label: string; tone: Tone }> = {

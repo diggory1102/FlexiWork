@@ -36,8 +36,8 @@ const dayCount = (from: string, to: string) => Math.round((Date.parse(to) - Date
 const isSwappable = (s: Schedule, now: Date) =>
   s.isPublished && s.status === 'scheduled' && new Date(`${s.workDate}T${s.startTime}:00`).getTime() > now.getTime();
 
-/** Lượt chấm công cần giải trình: đi muộn, về sớm hoặc đang chờ duyệt. */
-const needsExplanation = (l: AttendanceLogItem) => l.lateMinutes > 0 || l.earlyMinutes > 0 || l.status === 'pending_approval';
+/** Lượt chấm công cần giải trình: đi muộn, về sớm, đang chờ duyệt hoặc bị từ chối. */
+const needsExplanation = (l: AttendanceLogItem) => l.lateMinutes > 0 || l.earlyMinutes > 0 || l.status === 'pending_approval' || l.status === 'invalid';
 
 /** Tạo đơn (UC 5.1): chọn loại đơn → điền thông tin theo nhóm → lý do, ảnh minh chứng → gửi. */
 export function NewRequestScreen() {
@@ -352,7 +352,7 @@ export function NewRequestScreen() {
           {logs === null ? (
             <ActivityIndicator color={colors.primary} />
           ) : logs.length === 0 ? (
-            <Notice tone="success" message="Bạn không có lượt chấm công nào đi muộn, về sớm hay chờ duyệt trong 7 ngày qua." />
+            <Notice tone="success" message="Bạn không có lượt chấm công nào đi muộn, về sớm, chờ duyệt hay bị từ chối trong 7 ngày qua." />
           ) : (
             logs.map((l) => (
               <Option
@@ -364,6 +364,7 @@ export function NewRequestScreen() {
                   l.lateMinutes > 0 ? `muộn ${l.lateMinutes} phút` : null,
                   l.earlyMinutes > 0 ? `sớm ${l.earlyMinutes} phút` : null,
                   l.status === 'pending_approval' ? 'chờ duyệt' : null,
+                  l.status === 'invalid' ? 'bị từ chối' : null,
                 ]
                   .filter(Boolean)
                   .join(' · ')}

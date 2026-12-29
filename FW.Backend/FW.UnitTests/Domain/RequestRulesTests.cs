@@ -149,12 +149,13 @@ public class RequestRulesTests
     };
 
     [Fact]
-    public void Only_late_early_or_pending_logs_need_explanation()
+    public void Only_late_early_pending_or_rejected_logs_need_explanation()
     {
         Assert.Contains("không cần giải trình", RequestRules.ValidateExplanation(Log(), Today));
         Assert.Null(RequestRules.ValidateExplanation(Log(late: 12), Today));
         Assert.Null(RequestRules.ValidateExplanation(Log(early: 5), Today));
         Assert.Null(RequestRules.ValidateExplanation(Log(status: AttendanceStatus.PendingApproval), Today));
+        Assert.Null(RequestRules.ValidateExplanation(Log(status: AttendanceStatus.Invalid), Today));
     }
 
     [Fact]
