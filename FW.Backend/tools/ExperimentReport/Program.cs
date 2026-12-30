@@ -3,7 +3,7 @@
 //   dotnet run -c Release --project FW.Backend/tools/ExperimentReport -- --from 2026-12-01 --to 2026-12-03 [--sheet phieu-ghi.csv] [--out thu-muc]
 //
 // Chuỗi kết nối đọc từ biến môi trường FW_REPORT_DB (gõ trong PowerShell, KHÔNG ghi vào file, KHÔNG dán vào chat) hoặc --connection.
-// Tùy chọn:  --from / --to yyyy-MM-dd  khoảng ngày (tính cả hai đầu)       --sheet  phiếu ghi của người thử (CSV, xem docs/EXPERIMENT_6_5.md §5)
+// Tùy chọn:  --from / --to yyyy-MM-dd  khoảng ngày (tính cả hai đầu)       --sheet  phiếu ghi của người thử (CSV, xem docs/thu-nghiem/EXPERIMENT_6_5.md §5)
 //            --window N  số phút lệch tối đa khi ghép dòng phiếu với lượt trên hệ thống (mặc định 3)
 //            --out thư mục  nơi ghi bao-cao.md và luot-cham-cong.csv (mặc định ./ket-qua-thi-nghiem)
 using System.Globalization;
@@ -319,7 +319,7 @@ internal static class Report
             sb.AppendLine($"| {t:0.00}{mark} | {Pct(frr, genuine.Count)} ({frr}/{genuine.Count}) | {Pct(far, impostor.Count)} ({far}/{impostor.Count}) |");
         }
         sb.AppendLine();
-        sb.AppendLine("> Lưu ý: ảnh chụp lại màn hình / ảnh in của chính chủ KHÔNG nằm trong nhóm người lạ — hệ thống chưa có chống giả mạo (liveness), kết quả các lượt đó ghi riêng ở mục 4 như một hạn chế đã biết (xem docs/FACE_THRESHOLD.md).").AppendLine();
+        sb.AppendLine("> Lưu ý: ảnh chụp lại màn hình / ảnh in của chính chủ KHÔNG nằm trong nhóm người lạ — hệ thống chưa có chống giả mạo (liveness), kết quả các lượt đó ghi riêng ở mục 4 như một hạn chế đã biết (xem docs/thu-nghiem/FACE_THRESHOLD.md).").AppendLine();
     }
 
     private static void Scenarios(StringBuilder sb, List<Match> matches, int windowMinutes)
