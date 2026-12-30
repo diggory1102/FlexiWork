@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Button } from '@/components/ui/Button';
+import { KeyboardAvoider } from '@/components/ui/KeyboardAvoider';
 import { Card, Notice } from '@/components/ui/Feedback';
 import { TextField } from '@/components/ui/TextField';
 import { DateField, PhotoField, TimeField } from '@/components/ui/Pickers';
@@ -209,193 +210,195 @@ export function NewRequestScreen() {
   // ---------------------------------------------------------------- Bước 2: điền đơn
   const info = categoryInfo[type.category];
   return (
-    <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-      <Pressable onPress={() => setType(null)} style={({ pressed }) => [pressed && styles.pressed]} accessibilityRole="button" accessibilityLabel="Đổi loại đơn">
-        <Card style={styles.typeCard}>
-          <View style={[styles.icon, { backgroundColor: `${info.tint}1A` }]}>
-            <Ionicons name={info.icon} size={20} color={info.tint} />
-          </View>
-          <View style={styles.flex}>
-            <Text style={styles.title}>{type.name}</Text>
-            <Text style={styles.muted}>{type.isPaid ? 'Có hưởng lương' : 'Không hưởng lương'}</Text>
-          </View>
-          <Text style={styles.link}>Đổi</Text>
-        </Card>
-      </Pressable>
-
-      {type.category === 'leave' && (
-        <>
-          {balance && (
-            <Notice
-              tone="info"
-              message={`Phép năm ${balance.year} còn xin được ${days(balance.availableDays)} ngày${
-                balance.pendingDays > 0 ? ` (đã trừ ${days(balance.pendingDays)} ngày đang chờ duyệt)` : ''
-              }.`}
-            />
-          )}
-          <DateField
-            label="Từ ngày"
-            value={startDate}
-            min={addDays(today, -MAX_BACK_DAYS)}
-            onChange={(v) => {
-              setStartDate(v);
-              if (!endDate || endDate < v) setEndDate(v);
-            }}
-          />
-          <DateField label="Đến ngày" value={endDate} min={startDate ?? addDays(today, -MAX_BACK_DAYS)} onChange={setEndDate} />
-          {startDate && endDate && endDate >= startDate && (
-            <Text style={styles.muted}>Tổng cộng {dayCount(startDate, endDate)} ngày (tính cả ngày đầu và ngày cuối).</Text>
-          )}
-        </>
-      )}
-
-      {type.category === 'overtime' && (
-        <>
-          <DateField label="Ngày làm thêm" value={otDate} min={addDays(today, -MAX_BACK_DAYS)} max={addDays(today, 60)} onChange={setOtDate} />
-          <View style={styles.row}>
-            <View style={styles.flex}>
-              <TimeField label="Bắt đầu" value={otStart} onChange={setOtStart} />
+    <KeyboardAvoider>
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <Pressable onPress={() => setType(null)} style={({ pressed }) => [pressed && styles.pressed]} accessibilityRole="button" accessibilityLabel="Đổi loại đơn">
+          <Card style={styles.typeCard}>
+            <View style={[styles.icon, { backgroundColor: `${info.tint}1A` }]}>
+              <Ionicons name={info.icon} size={20} color={info.tint} />
             </View>
             <View style={styles.flex}>
-              <TimeField label="Kết thúc" value={otEnd} onChange={setOtEnd} />
+              <Text style={styles.title}>{type.name}</Text>
+              <Text style={styles.muted}>{type.isPaid ? 'Có hưởng lương' : 'Không hưởng lương'}</Text>
             </View>
-          </View>
-          {otOvernight && <Text style={styles.muted}>Kết thúc vào ngày hôm sau.</Text>}
-          <Text style={styles.muted}>OT là giờ làm ngoài ca đã xếp, từ 30 phút đến 12 giờ.</Text>
-        </>
-      )}
+            <Text style={styles.link}>Đổi</Text>
+          </Card>
+        </Pressable>
 
-      {type.category === 'shift_swap' && (
-        <>
-          <Text style={styles.label}>Ca của bạn muốn đổi</Text>
-          {myShifts === null ? (
-            <ActivityIndicator color={colors.primary} />
-          ) : myShifts.length === 0 ? (
-            <Notice tone="warning" message="Bạn không có ca nào sắp tới đã công bố để đổi (30 ngày tới)." />
-          ) : (
-            myShifts.map((s) => (
-              <Option
-                key={s.id}
-                selected={sourceId === s.id}
-                title={`${s.shiftName} · ${formatDayMonth(s.workDate)}`}
-                subtitle={`${s.startTime}–${s.endTime}`}
-                onPress={() => setSourceId(s.id)}
+        {type.category === 'leave' && (
+          <>
+            {balance && (
+              <Notice
+                tone="info"
+                message={`Phép năm ${balance.year} còn xin được ${days(balance.availableDays)} ngày${
+                  balance.pendingDays > 0 ? ` (đã trừ ${days(balance.pendingDays)} ngày đang chờ duyệt)` : ''
+                }.`}
               />
-            ))
-          )}
+            )}
+            <DateField
+              label="Từ ngày"
+              value={startDate}
+              min={addDays(today, -MAX_BACK_DAYS)}
+              onChange={(v) => {
+                setStartDate(v);
+                if (!endDate || endDate < v) setEndDate(v);
+              }}
+            />
+            <DateField label="Đến ngày" value={endDate} min={startDate ?? addDays(today, -MAX_BACK_DAYS)} onChange={setEndDate} />
+            {startDate && endDate && endDate >= startDate && (
+              <Text style={styles.muted}>Tổng cộng {dayCount(startDate, endDate)} ngày (tính cả ngày đầu và ngày cuối).</Text>
+            )}
+          </>
+        )}
 
-          {sourceId != null && (
-            <>
-              <View style={styles.segment}>
-                {(['swap', 'cover'] as const).map((m) => (
-                  <Pressable
-                    key={m}
-                    onPress={() => setSwapMode(m)}
-                    style={[styles.segmentItem, swapMode === m && styles.segmentActive]}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: swapMode === m }}
-                  >
-                    <Text style={[styles.segmentText, swapMode === m && styles.segmentTextActive]}>
-                      {m === 'swap' ? 'Đổi với ca khác' : 'Nhờ làm thay'}
-                    </Text>
-                  </Pressable>
-                ))}
+        {type.category === 'overtime' && (
+          <>
+            <DateField label="Ngày làm thêm" value={otDate} min={addDays(today, -MAX_BACK_DAYS)} max={addDays(today, 60)} onChange={setOtDate} />
+            <View style={styles.row}>
+              <View style={styles.flex}>
+                <TimeField label="Bắt đầu" value={otStart} onChange={setOtStart} />
               </View>
-              {options === null ? (
-                <ActivityIndicator color={colors.primary} />
-              ) : swapMode === 'swap' ? (
-                options.shifts.length === 0 ? (
-                  <Notice tone="warning" message="Chưa có ca nào của đồng nghiệp trong 7 ngày quanh ca này để đổi. Bạn có thể nhờ làm thay." />
+              <View style={styles.flex}>
+                <TimeField label="Kết thúc" value={otEnd} onChange={setOtEnd} />
+              </View>
+            </View>
+            {otOvernight && <Text style={styles.muted}>Kết thúc vào ngày hôm sau.</Text>}
+            <Text style={styles.muted}>OT là giờ làm ngoài ca đã xếp, từ 30 phút đến 12 giờ.</Text>
+          </>
+        )}
+
+        {type.category === 'shift_swap' && (
+          <>
+            <Text style={styles.label}>Ca của bạn muốn đổi</Text>
+            {myShifts === null ? (
+              <ActivityIndicator color={colors.primary} />
+            ) : myShifts.length === 0 ? (
+              <Notice tone="warning" message="Bạn không có ca nào sắp tới đã công bố để đổi (30 ngày tới)." />
+            ) : (
+              myShifts.map((s) => (
+                <Option
+                  key={s.id}
+                  selected={sourceId === s.id}
+                  title={`${s.shiftName} · ${formatDayMonth(s.workDate)}`}
+                  subtitle={`${s.startTime}–${s.endTime}`}
+                  onPress={() => setSourceId(s.id)}
+                />
+              ))
+            )}
+
+            {sourceId != null && (
+              <>
+                <View style={styles.segment}>
+                  {(['swap', 'cover'] as const).map((m) => (
+                    <Pressable
+                      key={m}
+                      onPress={() => setSwapMode(m)}
+                      style={[styles.segmentItem, swapMode === m && styles.segmentActive]}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: swapMode === m }}
+                    >
+                      <Text style={[styles.segmentText, swapMode === m && styles.segmentTextActive]}>
+                        {m === 'swap' ? 'Đổi với ca khác' : 'Nhờ làm thay'}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+                {options === null ? (
+                  <ActivityIndicator color={colors.primary} />
+                ) : swapMode === 'swap' ? (
+                  options.shifts.length === 0 ? (
+                    <Notice tone="warning" message="Chưa có ca nào của đồng nghiệp trong 7 ngày quanh ca này để đổi. Bạn có thể nhờ làm thay." />
+                  ) : (
+                    <SearchableOptions
+                      items={options.shifts}
+                      searchFields={(o) => [o.fullName, o.employeeCode]}
+                      isSelected={(o) => targetScheduleId === o.scheduleId}
+                      renderItem={(o) => (
+                        <Option
+                          key={o.scheduleId}
+                          selected={targetScheduleId === o.scheduleId}
+                          title={`${o.fullName} · ${o.shiftName}`}
+                          subtitle={`${o.employeeCode} · ${formatDayMonth(o.workDate)} · ${o.startTime}–${o.endTime}`}
+                          onPress={() => setTargetScheduleId(o.scheduleId)}
+                        />
+                      )}
+                    />
+                  )
+                ) : options.colleagues.length === 0 ? (
+                  <Notice tone="warning" message="Chi nhánh chưa có đồng nghiệp nào khác." />
                 ) : (
                   <SearchableOptions
-                    items={options.shifts}
-                    searchFields={(o) => [o.fullName, o.employeeCode]}
-                    isSelected={(o) => targetScheduleId === o.scheduleId}
-                    renderItem={(o) => (
+                    items={options.colleagues}
+                    searchFields={(c) => [c.fullName, c.employeeCode]}
+                    isSelected={(c) => targetUserId === c.id}
+                    renderItem={(c) => (
                       <Option
-                        key={o.scheduleId}
-                        selected={targetScheduleId === o.scheduleId}
-                        title={`${o.fullName} · ${o.shiftName}`}
-                        subtitle={`${o.employeeCode} · ${formatDayMonth(o.workDate)} · ${o.startTime}–${o.endTime}`}
-                        onPress={() => setTargetScheduleId(o.scheduleId)}
+                        key={c.id}
+                        selected={targetUserId === c.id}
+                        title={c.fullName}
+                        subtitle={c.employeeCode}
+                        onPress={() => setTargetUserId(c.id)}
                       />
                     )}
                   />
-                )
-              ) : options.colleagues.length === 0 ? (
-                <Notice tone="warning" message="Chi nhánh chưa có đồng nghiệp nào khác." />
-              ) : (
-                <SearchableOptions
-                  items={options.colleagues}
-                  searchFields={(c) => [c.fullName, c.employeeCode]}
-                  isSelected={(c) => targetUserId === c.id}
-                  renderItem={(c) => (
-                    <Option
-                      key={c.id}
-                      selected={targetUserId === c.id}
-                      title={c.fullName}
-                      subtitle={c.employeeCode}
-                      onPress={() => setTargetUserId(c.id)}
-                    />
-                  )}
+                )}
+                <Text style={styles.muted}>Đồng nghiệp đồng ý trước, sau đó Quản lý duyệt.</Text>
+              </>
+            )}
+          </>
+        )}
+
+        {type.category === 'explanation' && (
+          <>
+            <Text style={styles.label}>Lượt chấm công cần giải trình (7 ngày gần đây)</Text>
+            {logs === null ? (
+              <ActivityIndicator color={colors.primary} />
+            ) : logs.length === 0 ? (
+              <Notice tone="success" message="Bạn không có lượt chấm công nào đi muộn, về sớm, chờ duyệt hay bị từ chối trong 7 ngày qua." />
+            ) : (
+              logs.map((l) => (
+                <Option
+                  key={l.id}
+                  selected={logId === l.id}
+                  title={`${l.shiftName ?? 'Ca'} · ${formatDate(l.workDate)}`}
+                  subtitle={[
+                    `Vào ${formatTime(l.checkinTime)}${l.checkoutTime ? ` · ra ${formatTime(l.checkoutTime)}` : ''}`,
+                    l.lateMinutes > 0 ? `muộn ${l.lateMinutes} phút` : null,
+                    l.earlyMinutes > 0 ? `sớm ${l.earlyMinutes} phút` : null,
+                    l.status === 'pending_approval' ? 'chờ duyệt' : null,
+                    l.status === 'invalid' ? 'bị từ chối' : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                  onPress={() => setLogId(l.id)}
                 />
-              )}
-              <Text style={styles.muted}>Đồng nghiệp đồng ý trước, sau đó Quản lý duyệt.</Text>
-            </>
-          )}
-        </>
-      )}
+              ))
+            )}
+          </>
+        )}
 
-      {type.category === 'explanation' && (
-        <>
-          <Text style={styles.label}>Lượt chấm công cần giải trình (7 ngày gần đây)</Text>
-          {logs === null ? (
-            <ActivityIndicator color={colors.primary} />
-          ) : logs.length === 0 ? (
-            <Notice tone="success" message="Bạn không có lượt chấm công nào đi muộn, về sớm, chờ duyệt hay bị từ chối trong 7 ngày qua." />
-          ) : (
-            logs.map((l) => (
-              <Option
-                key={l.id}
-                selected={logId === l.id}
-                title={`${l.shiftName ?? 'Ca'} · ${formatDate(l.workDate)}`}
-                subtitle={[
-                  `Vào ${formatTime(l.checkinTime)}${l.checkoutTime ? ` · ra ${formatTime(l.checkoutTime)}` : ''}`,
-                  l.lateMinutes > 0 ? `muộn ${l.lateMinutes} phút` : null,
-                  l.earlyMinutes > 0 ? `sớm ${l.earlyMinutes} phút` : null,
-                  l.status === 'pending_approval' ? 'chờ duyệt' : null,
-                  l.status === 'invalid' ? 'bị từ chối' : null,
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-                onPress={() => setLogId(l.id)}
-              />
-            ))
-          )}
-        </>
-      )}
+        <TextField
+          label="Lý do"
+          value={reason}
+          onChangeText={setReason}
+          placeholder="Trình bày ngắn gọn lý do…"
+          multiline
+          maxLength={MAX_REASON}
+          style={styles.textarea}
+          hint={`${reason.length}/${MAX_REASON} ký tự`}
+        />
+        <PhotoField
+          label="Ảnh minh chứng"
+          value={image}
+          onChange={setImage}
+          required={type.requiresAttachment}
+          hint={type.requiresAttachment ? 'VD: giấy khám bệnh, đơn thuốc.' : undefined}
+        />
 
-      <TextField
-        label="Lý do"
-        value={reason}
-        onChangeText={setReason}
-        placeholder="Trình bày ngắn gọn lý do…"
-        multiline
-        maxLength={MAX_REASON}
-        style={styles.textarea}
-        hint={`${reason.length}/${MAX_REASON} ký tự`}
-      />
-      <PhotoField
-        label="Ảnh minh chứng"
-        value={image}
-        onChange={setImage}
-        required={type.requiresAttachment}
-        hint={type.requiresAttachment ? 'VD: giấy khám bệnh, đơn thuốc.' : undefined}
-      />
-
-      <Notice tone="danger" message={error} />
-      <Button title="Gửi đơn" loading={saving} onPress={submit} icon={<Ionicons name="send" size={18} color={colors.onPrimary} />} />
-    </ScrollView>
+        <Notice tone="danger" message={error} />
+        <Button title="Gửi đơn" loading={saving} onPress={submit} icon={<Ionicons name="send" size={18} color={colors.onPrimary} />} />
+      </ScrollView>
+    </KeyboardAvoider>
   );
 }
 

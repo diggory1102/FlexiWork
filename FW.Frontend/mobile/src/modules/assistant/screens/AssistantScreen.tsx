@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useNavigation } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Notice } from '@/components/ui/Feedback';
+import { KeyboardAvoider } from '@/components/ui/KeyboardAvoider';
 import { getErrorMessage } from '@/services/apiClient';
 import { assistantApi, isAbortError, streamChat } from '@/services/assistantApi';
 import { useAssistantStore } from '@/stores/assistantStore';
@@ -183,7 +184,7 @@ function AssistantThread({ initialConversationId }: { initialConversationId: num
   const empty = !loading && items.length === 0;
 
   return (
-    <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}>
+    <KeyboardAvoider>
       {loading ? (
         <ActivityIndicator color={colors.primary} style={styles.loading} />
       ) : empty ? (
@@ -265,7 +266,7 @@ function AssistantThread({ initialConversationId }: { initialConversationId: num
         </View>
         <Text style={styles.disclaimer}>Trợ lý có thể nhầm — hãy kiểm tra kỹ bản nháp trước khi xác nhận gửi đơn.</Text>
       </View>
-    </KeyboardAvoidingView>
+    </KeyboardAvoider>
   );
 }
 

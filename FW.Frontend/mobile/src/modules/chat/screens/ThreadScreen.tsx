@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Image, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, Image, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Avatar } from '@/components/ui/Avatar';
+import { KeyboardAvoider } from '@/components/ui/KeyboardAvoider';
 import { Notice } from '@/components/ui/Feedback';
 import { chatApi } from '@/services/chatApi';
 import { getErrorMessage } from '@/services/apiClient';
@@ -179,7 +180,7 @@ export function ThreadScreen() {
   }, [messages]);
 
   return (
-    <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}>
+    <KeyboardAvoider>
       <Notice tone="danger" message={error} style={styles.error} />
       {loading ? (
         <ActivityIndicator color={colors.primary} style={styles.loading} />
@@ -239,7 +240,7 @@ export function ThreadScreen() {
           {sending ? <ActivityIndicator color={colors.onPrimary} /> : <Ionicons name="send" size={18} color={colors.onPrimary} />}
         </Pressable>
       </View>
-    </KeyboardAvoidingView>
+    </KeyboardAvoider>
   );
 }
 

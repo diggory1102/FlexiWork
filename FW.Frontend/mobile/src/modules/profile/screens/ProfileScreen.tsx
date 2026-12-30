@@ -3,6 +3,7 @@ import { ActivityIndicator, Alert, Platform, Pressable, RefreshControl, ScrollVi
 import { router, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Avatar } from '@/components/ui/Avatar';
+import { KeyboardAvoider } from '@/components/ui/KeyboardAvoider';
 import { Badge, Card, Notice } from '@/components/ui/Feedback';
 import { TextField } from '@/components/ui/TextField';
 import { Button } from '@/components/ui/Button';
@@ -82,79 +83,81 @@ export function ProfileScreen() {
   ];
 
   return (
-    <ScrollView
-      style={styles.screen}
-      contentContainerStyle={styles.content}
-      keyboardShouldPersistTaps="handled"
-      refreshControl={<RefreshControl refreshing={vm.refreshing} onRefresh={vm.refresh} tintColor={colors.primary} />}
-    >
-      <Card style={styles.hero}>
-        <Pressable onPress={pickAvatar} disabled={vm.uploading} accessibilityRole="button" accessibilityLabel="Đổi ảnh đại diện">
-          <Avatar name={p.fullName} url={p.avatarUrl} size={96} />
-          <View style={styles.cameraBadge}>
-            {vm.uploading ? <ActivityIndicator size="small" color={colors.onPrimary} /> : <Ionicons name="camera" size={16} color={colors.onPrimary} />}
+    <KeyboardAvoider>
+      <ScrollView
+        style={styles.screen}
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        refreshControl={<RefreshControl refreshing={vm.refreshing} onRefresh={vm.refresh} tintColor={colors.primary} />}
+      >
+        <Card style={styles.hero}>
+          <Pressable onPress={pickAvatar} disabled={vm.uploading} accessibilityRole="button" accessibilityLabel="Đổi ảnh đại diện">
+            <Avatar name={p.fullName} url={p.avatarUrl} size={96} />
+            <View style={styles.cameraBadge}>
+              {vm.uploading ? <ActivityIndicator size="small" color={colors.onPrimary} /> : <Ionicons name="camera" size={16} color={colors.onPrimary} />}
+            </View>
+          </Pressable>
+          <Text style={styles.name}>{p.fullName}</Text>
+          <View style={styles.badges}>
+            {p.roles.map((r) => (
+              <Badge key={r} label={roleLabels[r]} />
+            ))}
+            <Badge label={userStatusLabels[p.status]} tone={p.status === 'active' ? 'success' : 'warning'} />
           </View>
-        </Pressable>
-        <Text style={styles.name}>{p.fullName}</Text>
-        <View style={styles.badges}>
-          {p.roles.map((r) => (
-            <Badge key={r} label={roleLabels[r]} />
+        </Card>
+
+        <Text style={styles.section}>Thông tin công việc</Text>
+        <Card style={styles.list}>
+          {info.map(([icon, label, value], index) => (
+            <View key={label} style={[styles.row, index > 0 && styles.divider]}>
+              <Ionicons name={icon} size={18} color={colors.muted} />
+              <Text style={styles.rowLabel}>{label}</Text>
+              <Text style={styles.rowValue} numberOfLines={1}>
+                {value}
+              </Text>
+            </View>
           ))}
-          <Badge label={userStatusLabels[p.status]} tone={p.status === 'active' ? 'success' : 'warning'} />
-        </View>
-      </Card>
+        </Card>
+        <Text style={styles.note}>Thông tin công việc do bộ phận Nhân sự quản lý. Liên hệ HR nếu cần điều chỉnh.</Text>
 
-      <Text style={styles.section}>Thông tin công việc</Text>
-      <Card style={styles.list}>
-        {info.map(([icon, label, value], index) => (
-          <View key={label} style={[styles.row, index > 0 && styles.divider]}>
-            <Ionicons name={icon} size={18} color={colors.muted} />
-            <Text style={styles.rowLabel}>{label}</Text>
-            <Text style={styles.rowValue} numberOfLines={1}>
-              {value}
-            </Text>
-          </View>
-        ))}
-      </Card>
-      <Text style={styles.note}>Thông tin công việc do bộ phận Nhân sự quản lý. Liên hệ HR nếu cần điều chỉnh.</Text>
+        <Text style={styles.section}>Liên hệ</Text>
+        <Card style={styles.phoneCard}>
+          <TextField
+            label="Số điện thoại"
+            icon="call-outline"
+            placeholder="VD: 0912345678"
+            keyboardType="phone-pad"
+            maxLength={15}
+            value={phone}
+            onChangeText={(v) => {
+              setPhone(v);
+              setPhoneMessage(null);
+            }}
+          />
+          <Notice tone={phoneMessage?.ok ? 'success' : 'danger'} message={phoneMessage?.message} />
+          <Button title="Lưu số điện thoại" onPress={savePhone} loading={vm.savingPhone} disabled={!phoneChanged} />
+        </Card>
 
-      <Text style={styles.section}>Liên hệ</Text>
-      <Card style={styles.phoneCard}>
-        <TextField
-          label="Số điện thoại"
-          icon="call-outline"
-          placeholder="VD: 0912345678"
-          keyboardType="phone-pad"
-          maxLength={15}
-          value={phone}
-          onChangeText={(v) => {
-            setPhone(v);
-            setPhoneMessage(null);
-          }}
-        />
-        <Notice tone={phoneMessage?.ok ? 'success' : 'danger'} message={phoneMessage?.message} />
-        <Button title="Lưu số điện thoại" onPress={savePhone} loading={vm.savingPhone} disabled={!phoneChanged} />
-      </Card>
-
-      <Text style={styles.section}>Tài khoản</Text>
-      <Card style={styles.list}>
-        <MenuRow
-          icon="scan-outline"
-          label="Khuôn mặt (Face ID)"
-          value={faceRegistered == null ? undefined : faceRegistered ? 'Đã đăng ký' : 'Chưa đăng ký'}
-          valueTone={faceRegistered ? 'success' : 'warning'}
-          onPress={() => router.push('/face-id')}
-        />
-        <MenuRow icon="key-outline" label="Đổi mật khẩu" divider onPress={() => router.push('/change-password')} />
-        <MenuRow
-          icon="log-out-outline"
-          label="Đăng xuất"
-          danger
-          divider
-          onPress={() => confirmAction('Đăng xuất', 'Bạn muốn đăng xuất khỏi FlexiWork trên thiết bị này?', 'Đăng xuất', () => void signOut(), true)}
-        />
-      </Card>
-    </ScrollView>
+        <Text style={styles.section}>Tài khoản</Text>
+        <Card style={styles.list}>
+          <MenuRow
+            icon="scan-outline"
+            label="Khuôn mặt (Face ID)"
+            value={faceRegistered == null ? undefined : faceRegistered ? 'Đã đăng ký' : 'Chưa đăng ký'}
+            valueTone={faceRegistered ? 'success' : 'warning'}
+            onPress={() => router.push('/face-id')}
+          />
+          <MenuRow icon="key-outline" label="Đổi mật khẩu" divider onPress={() => router.push('/change-password')} />
+          <MenuRow
+            icon="log-out-outline"
+            label="Đăng xuất"
+            danger
+            divider
+            onPress={() => confirmAction('Đăng xuất', 'Bạn muốn đăng xuất khỏi FlexiWork trên thiết bị này?', 'Đăng xuất', () => void signOut(), true)}
+          />
+        </Card>
+      </ScrollView>
+    </KeyboardAvoider>
   );
 }
 

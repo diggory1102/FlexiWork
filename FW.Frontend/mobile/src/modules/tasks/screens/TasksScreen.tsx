@@ -3,6 +3,7 @@ import { ActivityIndicator, Image, Pressable, RefreshControl, ScrollView, StyleS
 import { router, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Badge, Card, Notice } from '@/components/ui/Feedback';
+import { KeyboardAvoider } from '@/components/ui/KeyboardAvoider';
 import { Button } from '@/components/ui/Button';
 import { TextField } from '@/components/ui/TextField';
 import { PhotoField } from '@/components/ui/Pickers';
@@ -55,24 +56,26 @@ export function TasksScreen() {
   const vm = useTasks();
 
   return (
-    <ScrollView
-      contentContainerStyle={styles.content}
-      keyboardShouldPersistTaps="handled"
-      refreshControl={<RefreshControl refreshing={vm.refreshing} onRefresh={() => void vm.reload(true)} />}
-    >
-      <Notice tone="danger" message={vm.error} />
-      {vm.shifts === null ? (
-        <ActivityIndicator color={colors.primary} style={styles.loading} />
-      ) : vm.shifts.length === 0 ? (
-        <Card style={styles.empty}>
-          <Ionicons name="cafe-outline" size={32} color={colors.muted} />
-          <Text style={styles.emptyTitle}>Hôm nay bạn không có ca nào</Text>
-          <Text style={styles.muted}>Checklist công việc hiện theo ca làm trong ngày.</Text>
-        </Card>
-      ) : (
-        vm.shifts.map((s) => <ShiftChecklist key={s.scheduleId} shift={s} onChanged={vm.replace} onStale={() => void vm.reload()} />)
-      )}
-    </ScrollView>
+    <KeyboardAvoider>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        refreshControl={<RefreshControl refreshing={vm.refreshing} onRefresh={() => void vm.reload(true)} />}
+      >
+        <Notice tone="danger" message={vm.error} />
+        {vm.shifts === null ? (
+          <ActivityIndicator color={colors.primary} style={styles.loading} />
+        ) : vm.shifts.length === 0 ? (
+          <Card style={styles.empty}>
+            <Ionicons name="cafe-outline" size={32} color={colors.muted} />
+            <Text style={styles.emptyTitle}>Hôm nay bạn không có ca nào</Text>
+            <Text style={styles.muted}>Checklist công việc hiện theo ca làm trong ngày.</Text>
+          </Card>
+        ) : (
+          vm.shifts.map((s) => <ShiftChecklist key={s.scheduleId} shift={s} onChanged={vm.replace} onStale={() => void vm.reload()} />)
+        )}
+      </ScrollView>
+    </KeyboardAvoider>
   );
 }
 
