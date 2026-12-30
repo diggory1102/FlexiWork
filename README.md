@@ -8,7 +8,7 @@ Khóa luận tốt nghiệp — Trường Đại học Thăng Long.
 ```
 FlexiWork/
 ├── FW.Backend/                 # ASP.NET Core 8 Web API — Clean Architecture
-│   ├── FW.Domain/              #   Entities, Enums, interface repository (không phụ thuộc tầng nào)
+│   ├── FW.Domain/              #   Entities, Enums, quy tắc nghiệp vụ thuần (không phụ thuộc tầng nào)
 │   ├── FW.Application/         #   Nghiệp vụ: Features/<Module>, Common (Models, Exceptions, Interfaces, Settings)
 │   ├── FW.Infrastructure/      #   Dapper + MySQL, Repositories, Redis, email, Cloudinary, nhận diện khuôn mặt (ONNX), client Ollama
 │   │   └── Database/           #     flexiwork_schema.sql, flexiwork_seed.sql, migrations/, check_migrations.sql
@@ -19,7 +19,7 @@ FlexiWork/
 ├── FW.Frontend/
 │   ├── web/                    # Web Admin: React 19 + TypeScript + Vite + Astryx (Meta) + Tailwind 4 + Zustand + Axios + SignalR
 │   └── mobile/                 # Mobile App: Expo (React Native) + TypeScript + Expo Router
-├── docs/                       # PROGRESS.md (tiến độ, phân quyền), UML.md (use case), DEPLOY.md (triển khai)
+├── docs/                       # Mục lục ở docs/README.md: PROGRESS.md, UML.md, DEPLOY.md, thu-nghiem/
 └── docker-compose.yml          # MySQL + Redis + API cho môi trường cục bộ
 ```
 

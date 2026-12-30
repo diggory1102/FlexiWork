@@ -121,7 +121,7 @@ Render gói free ngủ sau ~15 phút không có truy cập. Một service chạy
 Nhận diện khuôn mặt chạy ngay trong `flexiwork-api` bằng ONNX Runtime với bộ mô hình InsightFace **buffalo_sc** (SCRFD phát hiện mặt + ArcFace MobileFaceNet trích vector 512 chiều). Dockerfile tự tải mô hình (~16 MB, kiểm tra mã băm SHA-256) ở stage `models` — Render build lâu hơn khoảng 1 phút, không cần biến môi trường nào.
 
 - **Chạy trên máy:** tải mô hình một lần: `powershell -ExecutionPolicy Bypass -File FW.Backend\scripts\download-face-models.ps1` (file `.onnx` không lưu trong repo).
-- **Tham số** (section `FaceRecognition`, đổi trên Render bằng biến `FaceRecognition__MatchThreshold`…): ngưỡng khớp khi chấm công mặc định `0.35`, ngưỡng chặn đăng ký trùng khuôn mặt `FaceRecognition__DuplicateThreshold` mặc định `0.35` (thực tế không bao giờ cao hơn ngưỡng khớp), kích thước ảnh phát hiện `640`. Căn cứ chọn ngưỡng và cách đo lại bằng ảnh của nhóm: `docs/FACE_THRESHOLD.md`.
+- **Tham số** (section `FaceRecognition`, đổi trên Render bằng biến `FaceRecognition__MatchThreshold`…): ngưỡng khớp khi chấm công mặc định `0.35`, ngưỡng chặn đăng ký trùng khuôn mặt `FaceRecognition__DuplicateThreshold` mặc định `0.35` (thực tế không bao giờ cao hơn ngưỡng khớp), kích thước ảnh phát hiện `640`. Căn cứ chọn ngưỡng và cách đo lại bằng ảnh của nhóm: `docs/thu-nghiem/FACE_THRESHOLD.md`.
 - Mô hình InsightFace chỉ dùng cho nghiên cứu / phi thương mại — phù hợp phạm vi khóa luận.
 
 ## Bước 7b — Gợi ý địa điểm khi gõ (Geoapify) — tùy chọn
@@ -225,6 +225,16 @@ Không nhận được: xem Render → Logs dòng `Không đẩy được … th
 3. **Vẫn phải build APK mới** khi: thêm / nâng thư viện có mã native (`npx expo install …`, nâng Expo SDK), đổi quyền, plugin hay cấu hình native trong `app.json` / `app.config.js`, đổi `google-services.json`. Khi đó **tăng `version` trong `app.json`** (vd `1.0.0` → `1.0.1`) trước khi build, để bản cập nhật JS mới không bị gửi tới APK cũ không tương thích.
 
 Gói free có giới hạn số lượt build và số người dùng nhận cập nhật mỗi tháng (đủ cho demo).
+
+### Link tải cố định cho người mới (GitHub Releases)
+Link luôn trỏ tới APK mới nhất, **không đổi** sau các lần build: <https://github.com/diggory1102/FlexiWork/releases/latest/download/FlexiWork.apk>. Mã QR của link này: `docs/qr-tai-app-android.png` (in một lần là dùng mãi). Bản đầu tiên: release `android-v1.0.0` (12/12/2026).
+
+- Cập nhật JS bằng `eas update`: **không cần làm gì** ở đây, APK trên release tự nhận bản mới khi mở app.
+- Build APK mới (đã tăng `version`): tải APK từ link EAS in ra, **giữ đúng tên file `FlexiWork.apk`**, rồi tạo release mới:
+  ```powershell
+  gh release create android-v1.0.1 .\FlexiWork.apk --target main --title "FlexiWork Android 1.0.1" --notes "Mô tả thay đổi" --latest
+  ```
+  Đổi tên file thì link cố định hỏng (link trỏ tới tên file trong release mới nhất).
 
 ---
 

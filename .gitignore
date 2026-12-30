@@ -46,8 +46,7 @@ docs/*.docx
 docs/word/
 docs/diagrams/mau-a44551/
 docs/giao-dien
-docs/EXPERIMENT_6_5_AI.md
-docs/EXPERIMENT_6_5.md
+docs/thu-nghiem/EXPERIMENT_6_5_AI.md
 # ===== Cấu hình chứa bí mật (copy từ appsettings.Development.example.json) =====
 **/appsettings.Development.json
 **/appsettings.Production.json
